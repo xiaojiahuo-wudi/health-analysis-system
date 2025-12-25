@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>数据管理</h1>
+
+<div class="data-actions">
+    <div class="upload-section">
+        <h2>上传Excel文件</h2>
+        <form id="upload-form" enctype="multipart/form-data">
+            <input type="file" id="file-input" accept=".xlsx,.xls,.csv" required>
+            <button type="submit" class="btn btn-primary">上传并导入</button>
+        </form>
+        <div id="upload-message"></div>
+    </div>
+
+    <div class="add-section">
+        <h2>添加单条记录</h2>
+        <button class="btn btn-secondary" onclick="showAddForm()">添加记录</button>
+    </div>
+</div>
+
+<div id="add-form-modal" class="modal" style="display: none;">
+    <div class="modal-content">
+        <span class="close" onclick="closeModal()">&times;</span>
+        <h2>添加健康数据</h2>
+        <form id="add-data-form">
+            <div class="form-group">
+                <label>日期</label>
+                <input type="date" id="add-date" required>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>运动时长(小时)</label>
+                    <input type="number" id="add-activity" step="0.1">
+                </div>
+                <div class="form-group">
+                    <label>步数</label>
+                    <input type="number" id="add-steps">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>营养评分</label>
+                    <input type="number" id="add-nutrition" step="0.1" min="0" max="100">
+                </div>
+                <div class="form-group">
+                    <label>卡路里</label>
+                    <input type="number" id="add-calories" step="0.1">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>睡眠时长(小时)</label>
+                    <input type="number" id="add-sleep-duration" step="0.1">
+                </div>
+                <div class="form-group">
+                    <label>睡眠质量</label>
+                    <input type="number" id="add-sleep-quality" step="0.1" min="0" max="100">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>压力水平</label>
+                    <input type="number" id="add-stress" step="0.1" min="0" max="100">
+                </div>
+                <div class="form-group">
+                    <label>心率</label>
+                    <input type="number" id="add-heart-rate">
+                </div>
+            </div>
+            <div class="form-group">
+                <label>健康状态</label>
+                <select id="add-status">
+                    <option value="">自动评估</option>
+                    <option value="Poor">Poor</option>
+                    <option value="Average">Average</option>
+                    <option value="Good">Good</option>
+                </select>
+            </div>
+            <button type="submit" class="btn btn-primary">保存</button>
+            <button type="button" class="btn btn-secondary" onclick="closeModal()">取消</button>
+        </form>
+    </div>
+</div>
+
+<div class="data-table-section">
+    <h2>数据列表</h2>
+    <div class="table-container">
+        <table id="data-table">
+            <thead>
+                <tr>
+                    <th>日期</th>
+                    <th>运动时长</th>
+                    <th>步数</th>
+                    <th>营养评分</th>
+                    <th>睡眠时长</th>
+                    <th>压力水平</th>
+                    <th>健康状态</th>
+                    <th>操作</th>
+                </tr>
+            </thead>
+            <tbody id="data-tbody">
+                <!-- 数据将通过JavaScript动态加载 -->
+            </tbody>
+        </table>
+    </div>
+    <div class="pagination" id="pagination"></div>
+</div>
+
+<script src="{{ url_for('static', filename='js/data.js') }}"></script>
+{% endblock %}
+
+

@@ -1,0 +1,392 @@
+{
+	"info": {
+		"_postman_id": "health-analysis-system-api",
+		"name": "Health Analysis System API",
+		"description": "健康行为数据分析系统API测试集合",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"item": [
+		{
+			"name": "Authentication",
+			"item": [
+				{
+					"name": "用户登录",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/x-www-form-urlencoded"
+							}
+						],
+						"body": {
+							"mode": "urlencoded",
+							"urlencoded": [
+								{
+									"key": "username",
+									"value": "admin",
+									"type": "text"
+								},
+								{
+									"key": "password",
+									"value": "admin123",
+									"type": "text"
+								}
+							]
+						},
+						"url": {
+							"raw": "http://localhost:5000/auth/login",
+							"protocol": "http",
+							"host": ["localhost"],
+							"port": "5000",
+							"path": ["auth", "login"]
+						},
+						"description": "用户登录接口"
+					},
+					"response": []
+				},
+				{
+					"name": "用户注册",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/x-www-form-urlencoded"
+							}
+						],
+						"body": {
+							"mode": "urlencoded",
+							"urlencoded": [
+								{
+									"key": "username",
+									"value": "testuser",
+									"type": "text"
+								},
+								{
+									"key": "email",
+									"value": "test@example.com",
+									"type": "text"
+								},
+								{
+									"key": "password",
+									"value": "testpass123",
+									"type": "text"
+								},
+								{
+									"key": "confirm_password",
+									"value": "testpass123",
+									"type": "text"
+								}
+							]
+						},
+						"url": {
+							"raw": "http://localhost:5000/auth/register",
+							"protocol": "http",
+							"host": ["localhost"],
+							"port": "5000",
+							"path": ["auth", "register"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "用户登出",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:5000/auth/logout",
+							"protocol": "http",
+							"host": ["localhost"],
+							"port": "5000",
+							"path": ["auth", "logout"]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Data Management",
+			"item": [
+				{
+					"name": "上传Excel文件",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"body": {
+							"mode": "formdata",
+							"formdata": [
+								{
+									"key": "file",
+									"type": "file",
+									"src": "../sample_health_data.xlsx",
+									"description": "Excel文件"
+								}
+							]
+						},
+						"url": {
+							"raw": "http://localhost:5000/data/upload",
+							"protocol": "http",
+							"host": ["localhost"],
+							"port": "5000",
+							"path": ["data", "upload"]
+						},
+						"description": "批量导入Excel数据"
+					},
+					"response": []
+				},
+				{
+					"name": "获取数据列表",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:5000/data/list?page=1&per_page=20",
+							"protocol": "http",
+							"host": ["localhost"],
+							"port": "5000",
+							"path": ["data", "list"],
+							"query": [
+								{
+									"key": "page",
+									"value": "1"
+								},
+								{
+									"key": "per_page",
+									"value": "20"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "添加单条记录",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"date\": \"2024-01-15\",\n    \"physical_activity\": 1.2,\n    \"steps\": 10000,\n    \"nutrition_score\": 85,\n    \"calories\": 2200,\n    \"sleep_duration\": 8.0,\n    \"sleep_quality\": 85,\n    \"stress_level\": 35,\n    \"heart_rate\": 72,\n    \"health_status\": \"Good\"\n}"
+						},
+						"url": {
+							"raw": "http://localhost:5000/data/add",
+							"protocol": "http",
+							"host": ["localhost"],
+							"port": "5000",
+							"path": ["data", "add"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "更新记录",
+					"request": {
+						"method": "PUT",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"nutrition_score\": 90,\n    \"health_status\": \"Good\"\n}"
+						},
+						"url": {
+							"raw": "http://localhost:5000/data/update/1",
+							"protocol": "http",
+							"host": ["localhost"],
+							"port": "5000",
+							"path": ["data", "update", "1"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "删除记录",
+					"request": {
+						"method": "DELETE",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:5000/data/delete/1",
+							"protocol": "http",
+							"host": ["localhost"],
+							"port": "5000",
+							"path": ["data", "delete", "1"]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Analysis",
+			"item": [
+				{
+					"name": "单指标趋势分析",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:5000/analysis/single_indicator?indicator=sleep_duration&start_date=2024-01-01&end_date=2024-01-31",
+							"protocol": "http",
+							"host": ["localhost"],
+							"port": "5000",
+							"path": ["analysis", "single_indicator"],
+							"query": [
+								{
+									"key": "indicator",
+									"value": "sleep_duration"
+								},
+								{
+									"key": "start_date",
+									"value": "2024-01-01"
+								},
+								{
+									"key": "end_date",
+									"value": "2024-01-31"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "指标关联分析",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:5000/analysis/correlation?indicator1=sleep_duration&indicator2=stress_level",
+							"protocol": "http",
+							"host": ["localhost"],
+							"port": "5000",
+							"path": ["analysis", "correlation"],
+							"query": [
+								{
+									"key": "indicator1",
+									"value": "sleep_duration"
+								},
+								{
+									"key": "indicator2",
+									"value": "stress_level"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "统计分析",
+					"request": {
+						"method": "GET",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:5000/analysis/statistics?start_date=2024-01-01&end_date=2024-01-31",
+							"protocol": "http",
+							"host": ["localhost"],
+							"port": "5000",
+							"path": ["analysis", "statistics"],
+							"query": [
+								{
+									"key": "start_date",
+									"value": "2024-01-01"
+								},
+								{
+									"key": "end_date",
+									"value": "2024-01-31"
+								}
+							]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "智能健康评估",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"physical_activity\": 1.2,\n    \"steps\": 10000,\n    \"nutrition_score\": 85,\n    \"calories\": 2200,\n    \"sleep_duration\": 8.0,\n    \"sleep_quality\": 85,\n    \"stress_level\": 35,\n    \"heart_rate\": 72\n}"
+						},
+						"url": {
+							"raw": "http://localhost:5000/analysis/assess",
+							"protocol": "http",
+							"host": ["localhost"],
+							"port": "5000",
+							"path": ["analysis", "assess"]
+						}
+					},
+					"response": []
+				},
+				{
+					"name": "训练模型（管理员）",
+					"request": {
+						"method": "POST",
+						"header": [],
+						"url": {
+							"raw": "http://localhost:5000/analysis/train_model",
+							"protocol": "http",
+							"host": ["localhost"],
+							"port": "5000",
+							"path": ["analysis", "train_model"]
+						}
+					},
+					"response": []
+				}
+			]
+		},
+		{
+			"name": "Report",
+			"item": [
+				{
+					"name": "生成PDF报告",
+					"request": {
+						"method": "POST",
+						"header": [
+							{
+								"key": "Content-Type",
+								"value": "application/json"
+							}
+						],
+						"body": {
+							"mode": "raw",
+							"raw": "{\n    \"start_date\": \"2024-01-01\",\n    \"end_date\": \"2024-01-31\"\n}"
+						},
+						"url": {
+							"raw": "http://localhost:5000/report/generate",
+							"protocol": "http",
+							"host": ["localhost"],
+							"port": "5000",
+							"path": ["report", "generate"]
+						},
+						"description": "生成健康分析PDF报告"
+					},
+					"response": []
+				}
+			]
+		}
+	],
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://localhost:5000",
+			"type": "string"
+		}
+	]
+}
+

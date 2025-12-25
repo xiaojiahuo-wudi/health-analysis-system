@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>数据分析</h1>
+
+<div class="analysis-tabs">
+    <button class="tab-btn active" onclick="showTab('single')">单指标趋势</button>
+    <button class="tab-btn" onclick="showTab('correlation')">指标关联分析</button>
+    <button class="tab-btn" onclick="showTab('statistics')">统计分析</button>
+</div>
+
+<div id="single-tab" class="tab-content active">
+    <div class="chart-controls">
+        <label>选择指标:</label>
+        <select id="single-indicator">
+            <option value="sleep_duration">睡眠时长</option>
+            <option value="sleep_quality">睡眠质量</option>
+            <option value="physical_activity">运动时长</option>
+            <option value="steps">步数</option>
+            <option value="nutrition_score">营养评分</option>
+            <option value="calories">卡路里</option>
+            <option value="stress_level">压力水平</option>
+            <option value="heart_rate">心率</option>
+        </select>
+        <label>开始日期:</label>
+        <input type="date" id="single-start-date">
+        <label>结束日期:</label>
+        <input type="date" id="single-end-date">
+        <button class="btn btn-primary" onclick="loadSingleIndicator()">查询</button>
+    </div>
+    <div id="single-chart" style="width: 100%; height: 500px;"></div>
+</div>
+
+<div id="correlation-tab" class="tab-content">
+    <div class="chart-controls">
+        <label>指标1:</label>
+        <select id="corr-indicator1">
+            <option value="sleep_duration">睡眠时长</option>
+            <option value="stress_level" selected>压力水平</option>
+            <option value="nutrition_score">营养评分</option>
+            <option value="physical_activity">运动时长</option>
+            <option value="sleep_quality">睡眠质量</option>
+        </select>
+        <label>指标2:</label>
+        <select id="corr-indicator2">
+            <option value="stress_level">压力水平</option>
+            <option value="sleep_duration" selected>睡眠时长</option>
+            <option value="nutrition_score">营养评分</option>
+            <option value="physical_activity">运动时长</option>
+            <option value="sleep_quality">睡眠质量</option>
+        </select>
+        <label>开始日期:</label>
+        <input type="date" id="corr-start-date">
+        <label>结束日期:</label>
+        <input type="date" id="corr-end-date">
+        <button class="btn btn-primary" onclick="loadCorrelation()">查询</button>
+    </div>
+    <div id="correlation-chart" style="width: 100%; height: 500px;"></div>
+    <div id="correlation-info"></div>
+</div>
+
+<div id="statistics-tab" class="tab-content">
+    <div class="chart-controls">
+        <label>开始日期:</label>
+        <input type="date" id="stats-start-date">
+        <label>结束日期:</label>
+        <input type="date" id="stats-end-date">
+        <button class="btn btn-primary" onclick="loadStatistics()">查询</button>
+    </div>
+    <div id="statistics-content"></div>
+</div>
+
+<script src="{{ url_for('static', filename='js/analysis.js') }}"></script>
+{% endblock %}
+
+

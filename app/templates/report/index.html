@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+
+{% block content %}
+<h1>报告生成</h1>
+
+<div class="report-section">
+    <h2>生成健康分析报告</h2>
+    <form id="report-form">
+        <div class="form-row">
+            <div class="form-group">
+                <label>开始日期</label>
+                <input type="date" id="report-start-date" required>
+            </div>
+            <div class="form-group">
+                <label>结束日期</label>
+                <input type="date" id="report-end-date" required>
+            </div>
+        </div>
+        <button type="submit" class="btn btn-primary">生成PDF报告</button>
+    </form>
+</div>
+
+<div class="report-info">
+    <h3>报告内容包含：</h3>
+    <ul>
+        <li>数据统计分析（平均值、中位数、最值等）</li>
+        <li>健康状态分布情况</li>
+        <li>个性化健康建议</li>
+    </ul>
+</div>
+
+<script>
+document.getElementById('report-form').addEventListener('submit', function(e) {
+    e.preventDefault();
+    
+    const startDate = document.getElementById('report-start-date').value;
+    const endDate = document.getElementById('report-end-date').value;
+    
+    if (!startDate || !endDate) {
+        alert('请选择日期范围');
+        return;
+    }
+    
+    fetch('/report/generate', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({
+            start_date: startDate,
+            end_date: endDate
+        })
+    })
+    .then(response => {
+        if (response.ok) {
+            return response.blob();
+        }
+        return response.json().then(data => {
+            throw new Error(data.message || '生成报告失败');
+        });
+    })
+    .then(blob => {
+        const url = window.URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `health_report_${startDate}_${endDate}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        window.URL.revokeObjectURL(url);
+        document.body.removeChild(a);
+    })
+    .catch(error => {
+        alert('生成报告失败: ' + error.message);
+    });
+});
+</script>
+{% endblock %}
+
+

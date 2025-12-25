@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="hero">
+    <h1>健康行为数据分析与智能评分系统</h1>
+    <p class="lead">基于数据驱动的健康状态评估与分析平台</p>
+    {% if not current_user.is_authenticated %}
+        <div class="hero-actions">
+            <a href="{{ url_for('auth.register') }}" class="btn btn-primary">立即注册</a>
+            <a href="{{ url_for('auth.login') }}" class="btn btn-secondary">登录</a>
+        </div>
+    {% else %}
+        <div class="hero-actions">
+            <a href="{{ url_for('main.dashboard') }}" class="btn btn-primary">进入仪表板</a>
+        </div>
+    {% endif %}
+</div>
+
+<div class="features">
+    <div class="feature-card">
+        <h3>数据管理</h3>
+        <p>支持Excel批量导入健康数据，轻松管理您的健康记录</p>
+    </div>
+    <div class="feature-card">
+        <h3>可视化分析</h3>
+        <p>多维度数据可视化，直观展示健康指标趋势与关联关系</p>
+    </div>
+    <div class="feature-card">
+        <h3>智能评估</h3>
+        <p>基于机器学习算法的健康状态自动评估系统</p>
+    </div>
+    <div class="feature-card">
+        <h3>报告生成</h3>
+        <p>一键生成个性化健康分析报告，支持PDF导出</p>
+    </div>
+</div>
+{% endblock %}
+
+

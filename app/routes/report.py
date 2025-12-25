@@ -7,12 +7,58 @@ from reportlab.lib.pagesizes import letter, A4
 from reportlab.platypus import SimpleDocTemplate, Table, TableStyle, Paragraph, Spacer, PageBreak
 from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
 from reportlab.lib.units import inch
+from reportlab.pdfbase import pdfmetrics
+from reportlab.pdfbase.ttfonts import TTFont
 from io import BytesIO
+import os
+import sys
 from app import db
 from app.models import HealthData
 from app.utils import HealthAssessmentModel
 
 bp = Blueprint('report', __name__, url_prefix='/report')
+
+# 注册中文字体
+def register_chinese_fonts():
+    """注册中文字体"""
+    try:
+        # Windows系统常见中文字体路径
+        if sys.platform == 'win32':
+            font_paths = [
+                'C:/Windows/Fonts/simsun.ttc',  # 宋体
+                'C:/Windows/Fonts/simhei.ttf',  # 黑体
+                'C:/Windows/Fonts/msyh.ttc',    # 微软雅黑
+                'C:/Windows/Fonts/simkai.ttf',  # 楷体
+            ]
+        else:
+            # Linux/Mac系统字体路径
+            font_paths = [
+                '/usr/share/fonts/truetype/wqy/wqy-microhei.ttc',  # 文泉驿微米黑
+                '/System/Library/Fonts/PingFang.ttc',  # macOS 苹方
+            ]
+        
+        # 尝试注册字体
+        chinese_font_registered = False
+        for font_path in font_paths:
+            if os.path.exists(font_path):
+                try:
+                    pdfmetrics.registerFont(TTFont('ChineseFont', font_path))
+                    chinese_font_registered = True
+                    break
+                except Exception as e:
+                    continue
+        
+        # 如果没有找到系统字体，使用默认字体（可能不支持中文）
+        if not chinese_font_registered:
+            return 'Helvetica'
+        
+        return 'ChineseFont'
+    except Exception:
+        # 如果注册失败，返回默认字体
+        return 'Helvetica'
+
+# 全局注册字体
+CHINESE_FONT = register_chinese_fonts()
 
 @bp.route('/')
 @login_required
@@ -53,9 +99,12 @@ def generate():
         
         # 样式
         styles = getSampleStyleSheet()
+        
+        # 创建支持中文的样式
         title_style = ParagraphStyle(
             'CustomTitle',
             parent=styles['Heading1'],
+            fontName=CHINESE_FONT,
             fontSize=24,
             textColor=colors.HexColor('#2c3e50'),
             spaceAfter=30,
@@ -64,10 +113,35 @@ def generate():
         heading_style = ParagraphStyle(
             'CustomHeading',
             parent=styles['Heading2'],
+            fontName=CHINESE_FONT,
             fontSize=16,
             textColor=colors.HexColor('#34495e'),
             spaceAfter=12,
             spaceBefore=12
+        )
+        
+        # 创建支持中文的普通样式
+        normal_style = ParagraphStyle(
+            'ChineseNormal',
+            parent=styles['Normal'],
+            fontName=CHINESE_FONT,
+            fontSize=10
+        )
+        
+        # 创建支持中文的表格样式
+        table_header_style = ParagraphStyle(
+            'TableHeader',
+            fontName=CHINESE_FONT,
+            fontSize=12,
+            textColor=colors.whitesmoke,
+            alignment=1
+        )
+        
+        table_body_style = ParagraphStyle(
+            'TableBody',
+            fontName=CHINESE_FONT,
+            fontSize=9,
+            alignment=1
         )
         
         # 标题
@@ -81,12 +155,21 @@ def generate():
             ['数据范围', f"{start_date or '最早'} 至 {end_date or '最新'}"],
             ['记录数量', str(len(records))]
         ]
-        info_table = Table(info_data, colWidths=[2*inch, 4*inch])
+        
+        # 将表格数据转换为Paragraph以支持中文
+        info_data_paragraphs = []
+        for row in info_data:
+            info_data_paragraphs.append([
+                Paragraph(str(row[0]), normal_style),
+                Paragraph(str(row[1]), normal_style)
+            ])
+        
+        info_table = Table(info_data_paragraphs, colWidths=[2*inch, 4*inch])
         info_table.setStyle(TableStyle([
             ('BACKGROUND', (0, 0), (0, -1), colors.HexColor('#ecf0f1')),
             ('TEXTCOLOR', (0, 0), (-1, -1), colors.black),
             ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
-            ('FONTNAME', (0, 0), (0, -1), 'Helvetica-Bold'),
+            ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
             ('FONTSIZE', (0, 0), (-1, -1), 10),
             ('BOTTOMPADDING', (0, 0), (-1, -1), 12),
             ('TOPPADDING', (0, 0), (-1, -1), 12),
@@ -112,15 +195,22 @@ def generate():
             'heart_rate': '心率'
         }
         
-        stats_data = [['指标', '平均值', '中位数', '最小值', '最大值']]
+        # 构建表格数据，使用Paragraph支持中文
+        stats_data = [[
+            Paragraph('指标', table_header_style),
+            Paragraph('平均值', table_header_style),
+            Paragraph('中位数', table_header_style),
+            Paragraph('最小值', table_header_style),
+            Paragraph('最大值', table_header_style)
+        ]]
         for col in numeric_columns:
             if col in df.columns and df[col].notna().any():
                 stats_data.append([
-                    column_names.get(col, col),
-                    f"{df[col].mean():.2f}",
-                    f"{df[col].median():.2f}",
-                    f"{df[col].min():.2f}",
-                    f"{df[col].max():.2f}"
+                    Paragraph(column_names.get(col, col), table_body_style),
+                    Paragraph(f"{df[col].mean():.2f}", table_body_style),
+                    Paragraph(f"{df[col].median():.2f}", table_body_style),
+                    Paragraph(f"{df[col].min():.2f}", table_body_style),
+                    Paragraph(f"{df[col].max():.2f}", table_body_style)
                 ])
         
         if len(stats_data) > 1:
@@ -129,7 +219,7 @@ def generate():
                 ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#3498db')),
                 ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
                 ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-                ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+                ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
                 ('FONTSIZE', (0, 0), (-1, 0), 12),
                 ('BOTTOMPADDING', (0, 0), (-1, 0), 12),
                 ('BACKGROUND', (0, 1), (-1, -1), colors.beige),
@@ -144,18 +234,26 @@ def generate():
             elements.append(Paragraph('2. 健康状态分布', heading_style))
             status_counts = df['health_status'].value_counts()
             
-            status_data = [['健康状态', '记录数', '占比']]
+            status_data = [[
+                Paragraph('健康状态', table_header_style),
+                Paragraph('记录数', table_header_style),
+                Paragraph('占比', table_header_style)
+            ]]
             total = len(df[df['health_status'].notna()])
             for status, count in status_counts.items():
                 percentage = (count / total) * 100
-                status_data.append([status, str(count), f"{percentage:.1f}%"])
+                status_data.append([
+                    Paragraph(str(status), table_body_style),
+                    Paragraph(str(count), table_body_style),
+                    Paragraph(f"{percentage:.1f}%", table_body_style)
+                ])
             
             status_table = Table(status_data, colWidths=[2*inch, 2*inch, 2*inch])
             status_table.setStyle(TableStyle([
                 ('BACKGROUND', (0, 0), (-1, 0), colors.HexColor('#2ecc71')),
                 ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
                 ('ALIGN', (0, 0), (-1, -1), 'CENTER'),
-                ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+                ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
                 ('FONTSIZE', (0, 0), (-1, 0), 12),
                 ('BOTTOMPADDING', (0, 0), (-1, 0), 12),
                 ('BACKGROUND', (0, 1), (-1, -1), colors.lightgrey),
@@ -186,7 +284,7 @@ def generate():
             suggestions.append("您的健康数据整体良好，请继续保持健康的生活方式。")
         
         for suggestion in suggestions:
-            elements.append(Paragraph(f"• {suggestion}", styles['Normal']))
+            elements.append(Paragraph(f"• {suggestion}", normal_style))
             elements.append(Spacer(1, 0.1*inch))
         
         # 构建PDF
@@ -202,5 +300,3 @@ def generate():
     
     except Exception as e:
         return jsonify({'success': False, 'message': str(e)}), 500
-
-

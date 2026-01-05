@@ -39,6 +39,71 @@ if ([string]::IsNullOrWhiteSpace($REPO_NAME)) {
     $REPO_NAME = "health-analysis-system"
 }
 
+# 选择连接方式
+Write-Host ""
+Write-Host "连接方式选项:" -ForegroundColor Yellow
+Write-Host "1. HTTPS (需要Personal Access Token)" -ForegroundColor Cyan
+Write-Host "2. SSH (需要SSH密钥)" -ForegroundColor Cyan
+$CONNECTION_CHOICE = Read-Host "请选择连接方式 (1/2)"
+
+if ($CONNECTION_CHOICE -eq "2") {
+    $USE_SSH = $true
+    Write-Host "已选择SSH连接方式" -ForegroundColor Green
+    
+    # 检查SSH密钥
+    $SSH_KEY_PATH = "$env:USERPROFILE\.ssh\id_ed25519"
+    $SSH_KEY_PATH_RSA = "$env:USERPROFILE\.ssh\id_rsa"
+    
+    if (-not (Test-Path $SSH_KEY_PATH) -and -not (Test-Path $SSH_KEY_PATH_RSA)) {
+        Write-Host ""
+        Write-Host "未检测到SSH密钥" -ForegroundColor Yellow
+        $GENERATE_KEY = Read-Host "是否生成新的SSH密钥? (y/n)"
+        if ($GENERATE_KEY -eq "y") {
+            $SSH_EMAIL = Read-Host "请输入用于SSH密钥的邮箱地址"
+            # 生成SSH密钥（无密码）
+            if (Test-Path $SSH_KEY_PATH) {
+                Remove-Item $SSH_KEY_PATH -Force -ErrorAction SilentlyContinue
+                Remove-Item "$SSH_KEY_PATH.pub" -Force -ErrorAction SilentlyContinue
+            }
+            $emptyPass = ""
+            & ssh-keygen -t ed25519 -C $SSH_EMAIL -f $SSH_KEY_PATH -q -N $emptyPass
+            if ($LASTEXITCODE -eq 0) {
+                Write-Host "SSH密钥已生成: $SSH_KEY_PATH" -ForegroundColor Green
+                Write-Host ""
+                Write-Host "请将以下公钥添加到GitLab:" -ForegroundColor Yellow
+                Write-Host "1. 访问: https://$GITLAB_SERVER/-/profile/keys" -ForegroundColor Cyan
+                Write-Host "2. 点击 'Add new key'" -ForegroundColor Cyan
+                Write-Host "3. 复制以下公钥内容并粘贴:" -ForegroundColor Cyan
+                Write-Host ""
+                Get-Content "$SSH_KEY_PATH.pub"
+                Write-Host ""
+                $CONFIRM_KEY = Read-Host "已添加SSH密钥到GitLab? (y/n)"
+                if ($CONFIRM_KEY -ne "y") {
+                    Write-Host "警告: 请先添加SSH密钥到GitLab，否则推送将失败" -ForegroundColor Yellow
+                }
+            } else {
+                Write-Host "SSH密钥生成失败，将使用HTTPS方式" -ForegroundColor Red
+                $USE_SSH = $false
+            }
+        } else {
+            Write-Host "将使用HTTPS方式连接" -ForegroundColor Yellow
+            $USE_SSH = $false
+        }
+    } else {
+        if (Test-Path $SSH_KEY_PATH) {
+            Write-Host "检测到SSH密钥: $SSH_KEY_PATH" -ForegroundColor Green
+        } else {
+            Write-Host "检测到SSH密钥: $SSH_KEY_PATH_RSA" -ForegroundColor Green
+        }
+    }
+} else {
+    $USE_SSH = $false
+    Write-Host "已选择HTTPS连接方式" -ForegroundColor Green
+    Write-Host ""
+    Write-Host "提示: 推送时需要Personal Access Token" -ForegroundColor Yellow
+    Write-Host "获取Token: https://$GITLAB_SERVER/-/profile/personal_access_tokens" -ForegroundColor Cyan
+}
+
 # 检查当前分支
 $CURRENT_BRANCH = git branch --show-current
 Write-Host ""
@@ -112,9 +177,15 @@ if ($REMOTE_CHOICE -eq "2") {
 }
 
 # 添加新的远程仓库
-$REPO_URL = "https://$GITLAB_SERVER/$GITLAB_USERNAME/$REPO_NAME.git"
-Write-Host ""
-Write-Host "准备添加远程仓库: $REPO_URL" -ForegroundColor Yellow
+if ($USE_SSH) {
+    $REPO_URL = "git@$GITLAB_SERVER`:$GITLAB_USERNAME/$REPO_NAME.git"
+    Write-Host ""
+    Write-Host "准备添加远程仓库 (SSH): $REPO_URL" -ForegroundColor Yellow
+} else {
+    $REPO_URL = "https://$GITLAB_SERVER/$GITLAB_USERNAME/$REPO_NAME.git"
+    Write-Host ""
+    Write-Host "准备添加远程仓库 (HTTPS): $REPO_URL" -ForegroundColor Yellow
+}
 Write-Host ""
 Write-Host "请先在GitLab上创建仓库:" -ForegroundColor Cyan
 if ($GITLAB_SERVER -eq "gitlab.com") {

@@ -120,3 +120,12 @@ pm.test("Response has success field", function () {
 
 可以使用Postman的Collection Runner进行批量测试和性能监控。
 
+
+
+
+
+
+
+
+
+

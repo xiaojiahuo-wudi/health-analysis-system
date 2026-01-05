@@ -1,39 +1,466 @@
 {% extends "base.html" %}
 
-{% block content %}
-<div class="hero">
-    <h1>健康行为数据分析与智能评分系统</h1>
-    <p class="lead">基于数据驱动的健康状态评估与分析平台</p>
-    {% if not current_user.is_authenticated %}
-        <div class="hero-actions">
-            <a href="{{ url_for('auth.register') }}" class="btn btn-primary">立即注册</a>
-            <a href="{{ url_for('auth.login') }}" class="btn btn-secondary">登录</a>
-        </div>
-    {% else %}
-        <div class="hero-actions">
-            <a href="{{ url_for('main.dashboard') }}" class="btn btn-primary">进入仪表板</a>
-        </div>
-    {% endif %}
-</div>
+{% block page_title %}健康行为数据分析系统{% endblock %}
 
-<div class="features">
-    <div class="feature-card">
-        <h3>数据管理</h3>
-        <p>支持Excel批量导入健康数据，轻松管理您的健康记录</p>
-    </div>
-    <div class="feature-card">
-        <h3>可视化分析</h3>
-        <p>多维度数据可视化，直观展示健康指标趋势与关联关系</p>
-    </div>
-    <div class="feature-card">
-        <h3>智能评估</h3>
-        <p>基于机器学习算法的健康状态自动评估系统</p>
-    </div>
-    <div class="feature-card">
-        <h3>报告生成</h3>
-        <p>一键生成个性化健康分析报告，支持PDF导出</p>
-    </div>
-</div>
+{% block breadcrumb %}
+<span>主页</span>
 {% endblock %}
 
+{% block extra_head %}
+<style>
+    .dashboard-layout {
+        display: grid;
+        grid-template-areas: 
+            "core-functions core-functions"
+            "data-management role-permissions";
+        grid-template-columns: 1fr 1fr;
+        grid-template-rows: auto 1fr;
+        gap: 20px;
+        padding: 20px;
+        min-height: calc(100vh - 200px);
+    }
+    
+    /* 核心功能模块（上方区域） */
+    .core-functions {
+        grid-area: core-functions;
+        background: white;
+        border-radius: 12px;
+        padding: 30px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    
+    .core-functions h2 {
+        font-size: 1.5rem;
+        color: #2c3e50;
+        margin-bottom: 20px;
+        padding-bottom: 10px;
+        border-bottom: 2px solid #3498db;
+    }
+    
+    .function-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+        gap: 20px;
+        margin-top: 20px;
+    }
+    
+    .function-card {
+        border-radius: 10px;
+        padding: 20px;
+        color: white;
+        text-align: center;
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+        cursor: pointer;
+        text-decoration: none;
+        display: block;
+    }
+    
+    .function-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 8px 20px rgba(0, 0, 0, 0.3);
+    }
+    
+    .function-card .icon {
+        font-size: 2.5rem;
+        margin-bottom: 10px;
+    }
+    
+    .function-card .title {
+        font-size: 1.1rem;
+        font-weight: 600;
+        margin-bottom: 5px;
+    }
+    
+    .function-card .desc {
+        font-size: 0.85rem;
+        opacity: 0.9;
+    }
+    
+    /* 数据管理模块（左下方区域） */
+    .data-management {
+        grid-area: data-management;
+        background: white;
+        border-radius: 12px;
+        padding: 30px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        position: relative;
+    }
+    
+    .data-management::before {
+        content: "你做的（之前）";
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        background: #e74c3c;
+        color: white;
+        padding: 5px 10px;
+        border-radius: 5px;
+        font-size: 0.75rem;
+        font-weight: 600;
+    }
+    
+    .data-management h2 {
+        font-size: 1.5rem;
+        color: #2c3e50;
+        margin-bottom: 20px;
+        padding-bottom: 10px;
+        border-bottom: 2px solid #3498db;
+    }
+    
+    .data-entry-options {
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+    }
+    
+    .entry-option {
+        background: #f8f9fa;
+        border: 2px solid #e9ecef;
+        border-radius: 8px;
+        padding: 15px;
+        transition: all 0.3s ease;
+    }
+    
+    .entry-option:hover {
+        border-color: #3498db;
+        background: #e3f2fd;
+    }
+    
+    .entry-option h3 {
+        font-size: 1rem;
+        color: #2c3e50;
+        margin-bottom: 8px;
+    }
+    
+    .entry-option p {
+        font-size: 0.85rem;
+        color: #7f8c8d;
+        margin: 0;
+    }
+    
+    .entry-btn {
+        display: inline-block;
+        margin-top: 10px;
+        padding: 8px 16px;
+        background: #3498db;
+        color: white;
+        border-radius: 5px;
+        text-decoration: none;
+        font-size: 0.9rem;
+        transition: background 0.3s ease;
+    }
+    
+    .entry-btn:hover {
+        background: #2980b9;
+    }
+    
+    /* 角色与权限分工（右方区域） */
+    .role-permissions {
+        grid-area: role-permissions;
+        background: white;
+        border-radius: 12px;
+        padding: 30px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    
+    .role-permissions h2 {
+        font-size: 1.5rem;
+        color: #2c3e50;
+        margin-bottom: 20px;
+        padding-bottom: 10px;
+        border-bottom: 2px solid #3498db;
+    }
+    
+    .role-section {
+        margin-bottom: 25px;
+    }
+    
+    .role-section:last-child {
+        margin-bottom: 0;
+    }
+    
+    .role-title {
+        font-size: 1.1rem;
+        font-weight: 600;
+        color: #2c3e50;
+        margin-bottom: 10px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    
+    .role-title.user {
+        color: #27ae60;
+    }
+    
+    .role-title.admin {
+        color: #e74c3c;
+    }
+    
+    .permission-list {
+        list-style: none;
+        padding: 0;
+        margin: 0;
+    }
+    
+    .permission-list li {
+        padding: 8px 0;
+        padding-left: 25px;
+        position: relative;
+        color: #555;
+        font-size: 0.9rem;
+    }
+    
+    .permission-list li::before {
+        content: "✓";
+        position: absolute;
+        left: 0;
+        color: #27ae60;
+        font-weight: bold;
+    }
+    
+    .permission-list li.admin-only::before {
+        color: #e74c3c;
+    }
+    
+    @media (max-width: 768px) {
+        .dashboard-layout {
+            grid-template-areas: 
+                "core-functions"
+                "data-management"
+                "role-permissions";
+            grid-template-columns: 1fr;
+        }
+    }
+</style>
+{% endblock %}
 
+{% block content %}
+<div class="dashboard-layout">
+    <!-- 一、核心功能模块（上方区域） -->
+    <div class="core-functions">
+        <h2>📊 核心功能模块 - 数据分析相关</h2>
+        <div class="function-grid">
+            <a href="{{ url_for('analysis.my_data_page') }}" class="function-card" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);">
+                <div class="icon">📝</div>
+                <div class="title">数据录入</div>
+                <div class="desc">手动录入健康数据</div>
+            </a>
+            
+            <a href="{{ url_for('analysis.index') }}?indicator=physical_activity" class="function-card" style="background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);">
+                <div class="icon">📈</div>
+                <div class="title">单指标分析</div>
+                <div class="desc">分析单个健康指标趋势</div>
+            </a>
+            
+            <a href="{{ url_for('analysis.index') }}?type=correlation" class="function-card" style="background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%);">
+                <div class="icon">🔗</div>
+                <div class="title">多关联分析</div>
+                <div class="desc">分析指标间关联关系</div>
+            </a>
+            
+            <a href="{{ url_for('analysis.index') }}" class="function-card" style="background: linear-gradient(135deg, #43e97b 0%, #38f9d7 100%);">
+                <div class="icon">🔍</div>
+                <div class="title">数据自定义查询</div>
+                <div class="desc">自定义条件查询数据</div>
+            </a>
+            
+            {% if current_user.role == 'admin' %}
+            <a href="#" class="function-card admin-only" onclick="batchPredict(); return false;" style="background: linear-gradient(135deg, #fa709a 0%, #fee140 100%);">
+                <div class="icon">🤖</div>
+                <div class="title">批量模型预测</div>
+                <div class="desc">批量预测健康状态（管理员）</div>
+            </a>
+            {% endif %}
+            
+            <a href="{{ url_for('report.index') }}" class="function-card" style="background: linear-gradient(135deg, #30cfd0 0%, #330867 100%);">
+                <div class="icon">📄</div>
+                <div class="title">健康报告</div>
+                <div class="desc">报告生成与导出</div>
+            </a>
+            
+            <a href="{{ url_for('analysis.assessment') }}" class="function-card" style="background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);">
+                <div class="icon">🧠</div>
+                <div class="title">智能健康评估</div>
+                <div class="desc">AI智能评估健康状态</div>
+            </a>
+            
+            <a href="{{ url_for('main.bigscreen') }}" class="function-card" style="background: linear-gradient(135deg, #ff9a9e 0%, #fecfef 100%);" onclick="if(!event.ctrlKey && !event.metaKey) { event.preventDefault(); window.location.href='{{ url_for('main.bigscreen') }}'; setTimeout(() => { if(typeof enterFullscreen === 'function') enterFullscreen(); }, 500); }">
+                <div class="icon">📊</div>
+                <div class="title">可视化大屏</div>
+                <div class="desc">数据可视化大屏展示</div>
+            </a>
+        </div>
+        
+        <div style="margin-top: 20px; padding: 15px; background: #e3f2fd; border-radius: 8px; font-size: 0.9rem; color: #555;">
+            <strong>数据来源说明：</strong>无数据时支持手动录入
+        </div>
+    </div>
+    
+    <!-- 二、数据管理模块（左下方区域） -->
+    <div class="data-management">
+        <h2>💾 数据管理模块</h2>
+        <div class="data-entry-options">
+            <div class="entry-option">
+                <h3>📅 单日数据录入</h3>
+                <p>添加1天的健康数据，自动录入整个系统</p>
+                <a href="{{ url_for('analysis.my_data_page') }}" class="entry-btn">立即录入</a>
+            </div>
+            
+            <div class="entry-option">
+                <h3>📆 多日数据录入</h3>
+                <p>批量添加几天的数据，支持Excel导入</p>
+                {% if current_user.role == 'admin' %}
+                <a href="{{ url_for('data.index') }}" class="entry-btn">Excel导入</a>
+                {% else %}
+                <a href="{{ url_for('analysis.my_data_page') }}" class="entry-btn">批量录入</a>
+                {% endif %}
+            </div>
+            
+            <div class="entry-option">
+                <h3>📊 我的数据管理</h3>
+                <p>查看、编辑、删除个人健康数据记录</p>
+                <a href="{{ url_for('analysis.my_data_page') }}" class="entry-btn">管理数据</a>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 三、角色与权限分工（右方区域） -->
+    <div class="role-permissions">
+        <h2>👥 角色与权限分工</h2>
+        
+        <div class="role-section">
+            <div class="role-title user">
+                <span>👤</span>
+                <span>普通用户</span>
+            </div>
+            <ul class="permission-list">
+                <li>查看个人数据</li>
+                <li>导出报告</li>
+                <li>数据录入</li>
+                <li>单指标分析</li>
+                <li>多关联分析</li>
+                <li>智能健康评估</li>
+            </ul>
+        </div>
+        
+        <div class="role-section">
+            <div class="role-title admin">
+                <span>👑</span>
+                <span>管理员</span>
+            </div>
+            <ul class="permission-list">
+                <li class="admin-only">数据管理（所有用户数据）</li>
+                <li class="admin-only">模型更新</li>
+                <li class="admin-only">批量预测</li>
+                <li class="admin-only">系统配置</li>
+                <li>查看个人数据</li>
+                <li>导出报告</li>
+                <li>数据录入</li>
+                <li>单指标分析</li>
+                <li>多关联分析</li>
+                <li>智能健康评估</li>
+            </ul>
+        </div>
+    </div>
+</div>
+
+<script>
+function batchPredict() {
+    // 创建模态框
+    const modal = document.createElement('div');
+    modal.style.cssText = 'position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 10000; display: flex; align-items: center; justify-content: center;';
+    
+    const modalContent = document.createElement('div');
+    modalContent.style.cssText = 'background: white; padding: 30px; border-radius: 10px; max-width: 500px; width: 90%;';
+    
+    modalContent.innerHTML = `
+        <h2 style="margin-top: 0;">批量模型预测</h2>
+        <div style="margin-bottom: 15px;">
+            <label style="display: block; margin-bottom: 5px; font-weight: 500;">日期范围（可选）：</label>
+            <div style="display: flex; gap: 10px; margin-bottom: 15px;">
+                <div style="flex: 1;">
+                    <label style="font-size: 0.9rem;">开始日期：</label>
+                    <input type="date" id="predict-start-date" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                </div>
+                <div style="flex: 1;">
+                    <label style="font-size: 0.9rem;">结束日期：</label>
+                    <input type="date" id="predict-end-date" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                </div>
+            </div>
+        </div>
+        <div style="margin-bottom: 20px;">
+            <label style="display: flex; align-items: center; cursor: pointer;">
+                <input type="checkbox" id="predict-overwrite" style="margin-right: 8px;">
+                <span>覆盖已有预测（重新预测所有数据）</span>
+            </label>
+        </div>
+        <div style="text-align: right;">
+            <button onclick="this.closest('div[style*=\"position: fixed\"]').remove()" style="padding: 8px 20px; margin-right: 10px; background: #6c757d; color: white; border: none; border-radius: 4px; cursor: pointer;">取消</button>
+            <button onclick="executeBatchPredict(this)" style="padding: 8px 20px; background: #007bff; color: white; border: none; border-radius: 4px; cursor: pointer;">开始预测</button>
+        </div>
+    `;
+    
+    modal.appendChild(modalContent);
+    document.body.appendChild(modal);
+    
+    // 设置默认日期为最近30天
+    const endDate = new Date();
+    const startDate = new Date();
+    startDate.setDate(endDate.getDate() - 29);
+    document.getElementById('predict-end-date').value = endDate.toISOString().split('T')[0];
+    document.getElementById('predict-start-date').value = startDate.toISOString().split('T')[0];
+}
+
+function executeBatchPredict(btn) {
+    const modal = btn.closest('div[style*="position: fixed"]');
+    const startDate = document.getElementById('predict-start-date').value;
+    const endDate = document.getElementById('predict-end-date').value;
+    const overwrite = document.getElementById('predict-overwrite').checked;
+    
+    // 验证日期范围
+    if (startDate && endDate && new Date(startDate) > new Date(endDate)) {
+        alert('开始日期不能晚于结束日期');
+        return;
+    }
+    
+    // 禁用按钮，显示加载状态
+    btn.disabled = true;
+    btn.textContent = '预测中...';
+    
+    const requestData = {
+        overwrite: overwrite
+    };
+    
+    if (startDate) requestData.start_date = startDate;
+    if (endDate) requestData.end_date = endDate;
+    
+    fetch('/analysis/batch_predict', {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(requestData)
+    })
+    .then(response => response.json())
+    .then(data => {
+        modal.remove();
+        if (data.success) {
+            let message = '批量预测完成！\n\n';
+            message += `预测了 ${data.count} 条记录`;
+            if (data.skipped > 0) {
+                message += `\n跳过了 ${data.skipped} 条记录`;
+            }
+            message += `\n总计 ${data.total} 条记录`;
+            alert(message);
+        } else {
+            alert('批量预测失败：' + data.message);
+        }
+    })
+    .catch(error => {
+        modal.remove();
+        alert('批量预测出错：' + error);
+    });
+}
+</script>
+{% endblock %}

@@ -117,3 +117,12 @@ if ($ADD_REMOTE -eq "y") {
 Write-Host ""
 Write-Host "脚本执行完成！" -ForegroundColor Green
 
+
+
+
+
+
+
+
+
+

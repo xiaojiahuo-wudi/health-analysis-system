@@ -18,8 +18,19 @@ class HealthAssessmentModel:
         self.model = None
         self.scaler = StandardScaler()
         self.feature_columns = [
-            'physical_activity', 'steps', 'nutrition_score', 'calories',
-            'sleep_duration', 'sleep_quality', 'stress_level', 'heart_rate'
+            # 运动指标
+            'physical_activity', 'steps', 'aerobic_exercise', 'strength_training',
+            # 营养指标 - 总体
+            'nutrition_score', 'calories',
+            # 营养指标 - 细分
+            'protein', 'glucose', 'vitamins', 'dietary_fiber',
+            # 睡眠指标
+            'sleep_duration', 'sleep_quality',
+            # 其他健康指标
+            'stress_level', 'heart_rate', 'mindfulness', 'water_intake',
+            'bmi', 'alcohol', 'smoking',
+            # 健康评分
+            'overall_health_score'
         ]
         self.model_path = Path(__file__).parent.parent.parent / 'database' / 'health_model.pkl'
         self.scaler_path = Path(__file__).parent.parent.parent / 'database' / 'health_scaler.pkl'
@@ -104,46 +115,77 @@ class HealthAssessmentModel:
         """
         score = 0
         
-        # 运动评分 (0-25分)
-        if data.get('physical_activity', 0) >= 0.5:
-            score += 25
-        elif data.get('physical_activity', 0) >= 0.3:
-            score += 15
-        elif data.get('physical_activity', 0) > 0:
+        # 运动评分 (0-20分)
+        physical_activity = data.get('physical_activity', 0) or 0
+        aerobic_exercise = data.get('aerobic_exercise', 0) or 0
+        strength_training = data.get('strength_training', 0) or 0
+        total_exercise = physical_activity + aerobic_exercise + strength_training
+        if total_exercise >= 1.0:
+            score += 20
+        elif total_exercise >= 0.5:
+            score += 12
+        elif total_exercise > 0:
             score += 5
         
-        # 营养评分 (0-25分)
-        nutrition = data.get('nutrition_score', 0)
-        if nutrition >= 80:
-            score += 25
+        # 营养评分 (0-20分)
+        nutrition = data.get('nutrition_score', 0) or 0
+        protein = data.get('protein', 0) or 0
+        vitamins = data.get('vitamins', 0) or 0
+        dietary_fiber = data.get('dietary_fiber', 0) or 0
+        if nutrition >= 80 and protein >= 50 and vitamins >= 100 and dietary_fiber >= 25:
+            score += 20
         elif nutrition >= 60:
-            score += 15
+            score += 12
         elif nutrition >= 40:
             score += 5
         
-        # 睡眠评分 (0-25分)
-        sleep_duration = data.get('sleep_duration', 0)
-        sleep_quality = data.get('sleep_quality', 0)
+        # 睡眠评分 (0-15分)
+        sleep_duration = data.get('sleep_duration', 0) or 0
+        sleep_quality = data.get('sleep_quality', 0) or 0
         if 7 <= sleep_duration <= 9 and sleep_quality >= 70:
-            score += 25
+            score += 15
         elif 6 <= sleep_duration <= 10 and sleep_quality >= 50:
-            score += 15
+            score += 9
         elif sleep_duration > 0:
-            score += 5
+            score += 3
         
-        # 压力评分 (0-25分)
-        stress = data.get('stress_level', 50)
-        if stress <= 30:
-            score += 25
-        elif stress <= 50:
+        # 压力和其他指标 (0-15分)
+        stress = data.get('stress_level', 50) or 50
+        mindfulness = data.get('mindfulness', 0) or 0
+        if stress <= 30 and mindfulness >= 70:
             score += 15
+        elif stress <= 50:
+            score += 9
         elif stress <= 70:
-            score += 5
+            score += 3
+        
+        # 生活方式 (0-15分)
+        water_intake = data.get('water_intake', 0) or 0
+        alcohol = data.get('alcohol', 0) or 0
+        smoking = data.get('smoking', 0) or 0
+        bmi = data.get('bmi', 0) or 0
+        lifestyle_score = 0
+        if water_intake >= 1.5:  # 1.5升以上
+            lifestyle_score += 5
+        if 18.5 <= bmi <= 24.9:  # 正常BMI
+            lifestyle_score += 5
+        if alcohol <= 2 and smoking == 0:  # 低酒精，不吸烟
+            lifestyle_score += 5
+        score += lifestyle_score
+        
+        # 总体健康评分 (0-15分)
+        overall = data.get('overall_health_score', 0) or 0
+        if overall >= 80:
+            score += 15
+        elif overall >= 60:
+            score += 9
+        elif overall >= 40:
+            score += 3
         
         # 根据总分判断
-        if score >= 75:
+        if score >= 70:
             return 'Good'
-        elif score >= 40:
+        elif score >= 35:
             return 'Average'
         else:
             return 'Poor'
@@ -164,8 +206,13 @@ class HealthAssessmentModel:
                     self.model = pickle.load(f)
                 with open(self.scaler_path, 'rb') as f:
                     self.scaler = pickle.load(f)
+                return True
             except Exception as e:
                 print(f"加载模型失败: {e}")
                 self.model = None
+                return False
+        return False
+
+
 
 

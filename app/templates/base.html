@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -9,30 +10,161 @@
     {% block extra_head %}{% endblock %}
 </head>
 <body>
-    <nav class="navbar">
-        <div class="container">
-            <div class="nav-brand">
-                <a href="{{ url_for('main.index') }}">健康分析系统</a>
+    {% if current_user.is_authenticated %}
+    <div class="app-layout">
+        <!-- 左侧导航栏 -->
+        <aside class="sidebar">
+            <div class="sidebar-header">
+                <h2>健康分析系统</h2>
             </div>
-            <ul class="nav-menu">
-                {% if current_user.is_authenticated %}
-                    <li><a href="{{ url_for('main.dashboard') }}">仪表板</a></li>
-                    <li><a href="{{ url_for('data.index') }}">数据管理</a></li>
-                    <li><a href="{{ url_for('analysis.index') }}">数据分析</a></li>
-                    <li><a href="{{ url_for('report.index') }}">报告生成</a></li>
-                    {% if current_user.role == 'admin' %}
-                        <li><a href="#" onclick="trainModel()">训练模型</a></li>
-                    {% endif %}
-                    <li><a href="{{ url_for('auth.logout') }}">登出 ({{ current_user.username }})</a></li>
-                {% else %}
-                    <li><a href="{{ url_for('auth.login') }}">登录</a></li>
-                    <li><a href="{{ url_for('auth.register') }}">注册</a></li>
+            <nav class="sidebar-nav">
+                <div class="nav-section" data-section="home">
+                    <div class="nav-section-items">
+                        <a href="{{ url_for('main.index') }}" class="nav-item {% if request.endpoint == 'main.index' %}active{% endif %}">
+                            <span>🏠 主界面</span>
+                        </a>
+                    </div>
+                </div>
+                <div class="nav-section" data-section="visualization">
+                    <div class="nav-section-title" onclick="toggleSection('visualization', event)">
+                        <span>数据可视化</span>
+                        <span class="section-toggle-icon">▼</span>
+                    </div>
+                    <div class="nav-section-items">
+                        <a href="{{ url_for('main.bigscreen') }}" class="nav-item {% if request.endpoint == 'main.bigscreen' %}active{% endif %}" onclick="if(!event.ctrlKey && !event.metaKey) { event.preventDefault(); window.location.href='{{ url_for('main.bigscreen') }}'; setTimeout(() => { if(typeof enterFullscreen === 'function') enterFullscreen(); }, 500); }">
+                            <span>① 可视化大屏</span>
+                        </a>
+                    </div>
+                </div>
+                <div class="nav-section" data-section="profile">
+                    <div class="nav-section-title" onclick="toggleSection('profile', event)">
+                        <span>个人信息</span>
+                        <span class="section-toggle-icon">▼</span>
+                    </div>
+                    <div class="nav-section-items">
+                        <a href="{{ url_for('auth.profile') }}" class="nav-item {% if request.endpoint == 'auth.profile' %}active{% endif %}">
+                            <span>📋 个人信息</span>
+                        </a>
+                        <a href="{{ url_for('auth.change_password') }}" class="nav-item {% if request.endpoint == 'auth.change_password' %}active{% endif %}">
+                            <span>🔑 修改密码</span>
+                        </a>
+                    </div>
+                </div>
+                <div class="nav-section" data-section="data-entry">
+                    <div class="nav-section-title" onclick="toggleSection('data-entry', event)">
+                        <span>数据管理</span>
+                        <span class="section-toggle-icon">▼</span>
+                    </div>
+                    <div class="nav-section-items">
+                        <a href="{{ url_for('analysis.my_data_page') }}" class="nav-item {% if request.endpoint == 'analysis.my_data_page' %}active{% endif %}">
+                            <span>📝 {% if current_user.role == 'admin' %}数据管理{% else %}我的数据{% endif %}</span>
+                        </a>
+                    </div>
+                </div>
+                <div class="nav-section" data-section="analysis">
+                    <div class="nav-section-title" onclick="toggleSection('analysis', event)">
+                        <span>数据分析</span>
+                        <span class="section-toggle-icon">▼</span>
+                    </div>
+                    <div class="nav-section-items">
+                        <a href="{{ url_for('analysis.index') }}?indicator=physical_activity" class="nav-item {% if request.args.get('indicator') == 'physical_activity' %}active{% endif %}">
+                            <span>🏃 日常活动</span>
+                        </a>
+                        <a href="{{ url_for('analysis.index') }}?indicator=nutrition_score" class="nav-item {% if request.args.get('indicator') == 'nutrition_score' %}active{% endif %}">
+                            <span>📊 健康评分</span>
+                        </a>
+                        <a href="{{ url_for('analysis.index') }}?indicator=bmi" class="nav-item {% if request.args.get('indicator') == 'bmi' %}active{% endif %}">
+                            <span>💪 身体状况</span>
+                        </a>
+                        <a href="{{ url_for('analysis.index') }}?indicator=alcohol" class="nav-item {% if request.args.get('indicator') == 'alcohol' %}active{% endif %}">
+                            <span>🚬 生活习惯</span>
+                        </a>
+                        <a href="{{ url_for('analysis.index') }}?type=correlation" class="nav-item {% if request.args.get('type') == 'correlation' %}active{% endif %}">
+                            <span>② 指标关联分析</span>
+                        </a>
+                        <a href="{{ url_for('analysis.assessment') }}" class="nav-item {% if request.endpoint == 'analysis.assessment' %}active{% endif %}">
+                            <span>🧠 智能健康评估</span>
+                        </a>
+                    </div>
+                </div>
+                <div class="nav-section" data-section="report">
+                    <div class="nav-section-title" onclick="toggleSection('report', event)">
+                        <span>报告生成</span>
+                        <span class="section-toggle-icon">▼</span>
+                    </div>
+                    <div class="nav-section-items">
+                        <a href="{{ url_for('report.index') }}?type=daily" class="nav-item {% if request.args.get('type') == 'daily' %}active{% endif %}">
+                            <span>📄 日报生成</span>
+                        </a>
+                        <a href="{{ url_for('report.index') }}?type=weekly" class="nav-item {% if request.args.get('type') == 'weekly' %}active{% endif %}">
+                            <span>📊 周报生成</span>
+                        </a>
+                        <a href="{{ url_for('report.index') }}?type=monthly" class="nav-item {% if request.args.get('type') == 'monthly' %}active{% endif %}">
+                            <span>📈 月报生成</span>
+                        </a>
+                    </div>
+                </div>
+                {% if current_user.role == 'admin' %}
+                <div class="nav-section" data-section="admin">
+                    <div class="nav-section-title" onclick="toggleSection('admin', event)">
+                        <span>系统管理</span>
+                        <span class="section-toggle-icon">▼</span>
+                    </div>
+                    <div class="nav-section-items">
+                        <a href="#" class="nav-item" onclick="trainModel(); return false;">
+                            <span>🤖 训练模型</span>
+                        </a>
+                    </div>
+                </div>
                 {% endif %}
-            </ul>
-        </div>
-    </nav>
+            </nav>
+        </aside>
 
-    <main class="container">
+        <!-- 主内容区 -->
+        <div class="main-content">
+            <!-- 顶部标题栏 -->
+            <header class="top-header">
+                <div class="header-left">
+                    <button class="menu-toggle" onclick="toggleSidebar()">☰</button>
+                    <h1 class="page-title">{% block page_title %}健康行为数据分析系统{% endblock %}</h1>
+                </div>
+                <div class="header-right">
+                    <div class="user-info">
+                        <span class="user-avatar">👤</span>
+                        <div class="user-details">
+                            <span class="username">{{ current_user.username }}▼</span>
+                            <span class="current-date" id="current-date"></span>
+                        </div>
+                    </div>
+                    <a href="{{ url_for('auth.logout') }}" class="logout-btn">登出</a>
+                </div>
+            </header>
+
+            <!-- 面包屑导航 -->
+            <div class="breadcrumb">
+                {% block breadcrumb %}
+                <span>主页</span>
+                {% endblock %}
+            </div>
+
+            <!-- 消息提示 -->
+            {% with messages = get_flashed_messages(with_categories=true) %}
+                {% if messages %}
+                    <div class="flash-messages">
+                        {% for category, message in messages %}
+                            <div class="alert alert-{{ category }}">{{ message }}</div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            {% endwith %}
+
+            <!-- 页面内容容器 -->
+            <main class="page-content" id="auth-page-content"></main>
+        </div>
+    </div>
+    {% else %}
+    <!-- 未登录时的布局 -->
+    <div class="auth-layout">
         {% with messages = get_flashed_messages(with_categories=true) %}
             {% if messages %}
                 <div class="flash-messages">
@@ -42,15 +174,39 @@
                 </div>
             {% endif %}
         {% endwith %}
-
+        <div class="page-content" id="guest-page-content"></div>
+    </div>
+    {% endif %}
+    
+    {# content块只定义一次 #}
+    <div id="content-wrapper">
         {% block content %}{% endblock %}
-    </main>
-
-    <footer class="footer">
-        <div class="container">
-            <p>&copy; 2024 健康行为数据分析系统. All rights reserved.</p>
-        </div>
-    </footer>
+    </div>
+    
+    {# 将content移动到正确的容器 #}
+    <script>
+    (function() {
+        function moveContent() {
+            var contentWrapper = document.getElementById('content-wrapper');
+            var targetContainer = document.getElementById('auth-page-content') || document.getElementById('guest-page-content');
+            if (contentWrapper && targetContainer) {
+                while (contentWrapper.firstChild) {
+                    targetContainer.appendChild(contentWrapper.firstChild);
+                }
+                contentWrapper.remove();
+                // 内容移动完成后，触发自定义事件
+                window.dispatchEvent(new CustomEvent('contentMoved'));
+            }
+        }
+        
+        // 如果DOM已加载，立即执行；否则等待DOMContentLoaded
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', moveContent);
+        } else {
+            moveContent();
+        }
+    })();
+    </script>
 
     <script>
         function trainModel() {
@@ -72,9 +228,112 @@
                 });
             }
         }
+
+        // 更新当前日期
+        function updateCurrentDate() {
+            const now = new Date();
+            const year = now.getFullYear();
+            const month = now.toLocaleString('zh-CN', { month: 'long' });
+            const day = now.getDate();
+            const dateElement = document.getElementById('current-date');
+            if (dateElement) {
+                dateElement.textContent = `${year} - ${month} - ${day}`;
+            }
+        }
+
+        // 切换侧边栏
+        function toggleSidebar() {
+            const sidebar = document.querySelector('.sidebar');
+            sidebar.classList.toggle('collapsed');
+        }
+
+        // 切换导航分类的折叠/展开（优化版，避免事件冒泡）
+        function toggleSection(sectionName, event) {
+            if (event) {
+                event.stopPropagation();
+            }
+            
+            const section = document.querySelector(`.nav-section[data-section="${sectionName}"]`);
+            if (section) {
+                // 确保移除初始化类，以便动画生效
+                section.classList.remove('initializing');
+                
+                section.classList.toggle('collapsed');
+                
+                // 保存折叠状态到localStorage
+                const collapsedSections = JSON.parse(localStorage.getItem('collapsedSections') || '[]');
+                const index = collapsedSections.indexOf(sectionName);
+                
+                if (section.classList.contains('collapsed')) {
+                    // 添加到折叠列表
+                    if (index === -1) {
+                        collapsedSections.push(sectionName);
+                    }
+                } else {
+                    // 从折叠列表移除
+                    if (index > -1) {
+                        collapsedSections.splice(index, 1);
+                    }
+                }
+                
+                localStorage.setItem('collapsedSections', JSON.stringify(collapsedSections));
+            }
+        }
+
+        // 恢复折叠状态（优化版，避免闪烁）
+        function restoreCollapsedState() {
+            // 暂时禁用所有导航分类的动画
+            const allSections = document.querySelectorAll('.nav-section');
+            allSections.forEach(section => {
+                section.classList.add('initializing');
+            });
+            
+            // 先找到激活的菜单项对应的分类
+            const activeItem = document.querySelector('.nav-item.active');
+            let activeSectionName = null;
+            if (activeItem) {
+                const activeSection = activeItem.closest('.nav-section');
+                if (activeSection) {
+                    activeSectionName = activeSection.getAttribute('data-section');
+                }
+            }
+            
+            // 从localStorage获取保存的折叠状态
+            const collapsedSections = JSON.parse(localStorage.getItem('collapsedSections') || '[]');
+            
+            // 一次性设置所有分类的状态，避免先展开再折叠
+            allSections.forEach(section => {
+                const sectionName = section.getAttribute('data-section');
+                const hasActiveItem = section.querySelector('.nav-item.active') !== null;
+                
+                // 如果有激活项，必须展开
+                if (hasActiveItem) {
+                    section.classList.remove('collapsed');
+                } else {
+                    // 如果没有激活项，根据localStorage恢复状态
+                    if (collapsedSections.includes(sectionName)) {
+                        section.classList.add('collapsed');
+                    } else {
+                        section.classList.remove('collapsed');
+                    }
+                }
+            });
+            
+            // 延迟移除初始化类，确保状态设置完成后再启用动画
+            setTimeout(() => {
+                allSections.forEach(section => {
+                    section.classList.remove('initializing');
+                });
+            }, 50);
+        }
+
+        // 页面加载时更新日期和恢复折叠状态
+        document.addEventListener('DOMContentLoaded', function() {
+            updateCurrentDate();
+            // 立即执行恢复状态，不等待其他脚本
+            restoreCollapsedState();
+        });
     </script>
     {% block scripts %}{% endblock %}
 </body>
 </html>
-
-

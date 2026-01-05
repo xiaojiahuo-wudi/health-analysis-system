@@ -1,14 +1,39 @@
 {% extends "base.html" %}
 
+{% block page_title %}数据管理{% endblock %}
+
+{% block breadcrumb %}
+<span>主页</span> / <span>数据管理</span>
+{% endblock %}
+
 {% block content %}
-<h1>数据管理</h1>
 
 <div class="data-actions">
+    <!-- 用户筛选 -->
+    <div class="user-filter-section" style="margin-bottom: 20px; padding: 15px; background: #f8f9fa; border-radius: 5px;">
+        <h3 style="margin-top: 0; margin-bottom: 10px;">用户筛选</h3>
+        <div style="display: flex; align-items: center; gap: 15px;">
+            <label for="user-filter" style="font-weight: 500;">选择用户：</label>
+            <select id="user-filter" style="padding: 8px 15px; border: 1px solid #ddd; border-radius: 4px; min-width: 200px;" onchange="filterByUser()">
+                <option value="">全部用户</option>
+            </select>
+            <button class="btn btn-secondary" onclick="clearUserFilter()" style="padding: 8px 15px;">清除筛选</button>
+        </div>
+    </div>
+
     <div class="upload-section">
         <h2>上传Excel文件</h2>
         <form id="upload-form" enctype="multipart/form-data">
-            <input type="file" id="file-input" accept=".xlsx,.xls,.csv" required>
-            <button type="submit" class="btn btn-primary">上传并导入</button>
+            <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 10px;">
+                <label for="upload-user-select" style="font-weight: 500;">目标用户：</label>
+                <select id="upload-user-select" style="padding: 8px 15px; border: 1px solid #ddd; border-radius: 4px; min-width: 200px;">
+                    <option value="">当前用户（管理员）</option>
+                </select>
+            </div>
+            <div style="display: flex; align-items: center; gap: 15px;">
+                <input type="file" id="file-input" accept=".xlsx,.xls,.csv" required>
+                <button type="submit" class="btn btn-primary">上传并导入</button>
+            </div>
         </form>
         <div id="upload-message"></div>
     </div>
@@ -16,6 +41,37 @@
     <div class="add-section">
         <h2>添加单条记录</h2>
         <button class="btn btn-secondary" onclick="showAddForm()">添加记录</button>
+    </div>
+    
+    <div class="batch-section" style="margin-top: 20px; padding: 15px; background: #e8f5e9; border-radius: 5px; border: 1px solid #4caf50;">
+        <h2>指标综合评分</h2>
+        <div style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap; margin-bottom: 15px;">
+            <label style="font-weight: 500;">开始日期:</label>
+            <input type="date" id="score-start-date" style="padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+            <label style="font-weight: 500;">结束日期:</label>
+            <input type="date" id="score-end-date" style="padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+            <button class="btn" onclick="importComprehensiveScore()" style="padding: 8px 15px; background-color: #4caf50; color: white;">导入综合评分</button>
+            <label style="display: flex; align-items: center; gap: 5px;">
+                <input type="checkbox" id="score-overwrite" style="margin: 0;">
+                <span style="font-size: 0.9rem;">覆盖已有评分</span>
+            </label>
+        </div>
+        <div id="score-import-message" style="margin-top: 10px; font-size: 0.9rem;"></div>
+        <div style="font-size: 0.85rem; color: #666; margin-top: 10px;">
+            💡 提示：系统将根据WHO、中国营养学会等官方标准计算综合评分，并更新到"总体健康评分"字段
+        </div>
+    </div>
+    
+    <div class="batch-section" style="margin-top: 20px; padding: 15px; background: #fff3cd; border-radius: 5px; border: 1px solid #ffc107;">
+        <h2>批量操作</h2>
+        <div style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
+            <button id="select-all-btn" class="btn btn-secondary" onclick="selectAllCurrentPage()" style="padding: 8px 15px;">全选当前页</button>
+            <button id="select-all-data-btn" class="btn btn-secondary" onclick="selectAllData()" style="padding: 8px 15px; background-color: #3498db; color: white;">全选所有数据</button>
+            <button id="clear-all-btn" class="btn btn-secondary" onclick="clearAllSelection()" style="padding: 8px 15px; display: none;">清除选择</button>
+            <button id="batch-delete-btn" class="btn" onclick="batchDelete()" style="padding: 8px 15px; background-color: #e74c3c; color: white; display: none;" disabled>批量删除 (<span id="selected-count">0</span>)</button>
+            <button id="delete-all-btn" class="btn" onclick="deleteAllData()" style="padding: 8px 15px; background-color: #c0392b; color: white;">删除全部数据</button>
+            <span id="batch-operation-hint" style="color: #856404; font-size: 0.9rem;">请选择要删除的记录</span>
+        </div>
     </div>
 </div>
 
@@ -25,56 +81,134 @@
         <h2>添加健康数据</h2>
         <form id="add-data-form">
             <div class="form-group">
+                <label>目标用户 *</label>
+                <select id="add-user-id" required style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                    <option value="">请选择用户</option>
+                </select>
+            </div>
+            <div class="form-group">
                 <label>日期</label>
                 <input type="date" id="add-date" required>
             </div>
+            <!-- 运动指标 -->
+            <h3 style="margin-top: 15px; margin-bottom: 10px; color: #2c3e50;">运动指标</h3>
             <div class="form-row">
                 <div class="form-group">
-                    <label>运动时长(小时)</label>
+                    <label>体力活动时长(小时)</label>
                     <input type="number" id="add-activity" step="0.1">
-                </div>
-                <div class="form-group">
-                    <label>步数</label>
-                    <input type="number" id="add-steps">
                 </div>
             </div>
             <div class="form-row">
                 <div class="form-group">
-                    <label>营养评分</label>
+                    <label>有氧运动时长(小时)</label>
+                    <input type="number" id="add-aerobic-exercise" step="0.1">
+                </div>
+                <div class="form-group">
+                    <label>力量训练时长(小时)</label>
+                    <input type="number" id="add-strength-training" step="0.1">
+                </div>
+            </div>
+            
+            <!-- 营养指标 -->
+            <h3 style="margin-top: 15px; margin-bottom: 10px; color: #2c3e50;">营养指标 - 总体</h3>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>营养评分(0-100)</label>
                     <input type="number" id="add-nutrition" step="0.1" min="0" max="100">
                 </div>
                 <div class="form-group">
-                    <label>卡路里</label>
+                    <label>卡路里摄入</label>
                     <input type="number" id="add-calories" step="0.1">
                 </div>
             </div>
+            
+            <!-- 营养指标 - 细分 -->
+            <h3 style="margin-top: 15px; margin-bottom: 10px; color: #2c3e50;">营养指标 - 细分</h3>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>蛋白质(克)</label>
+                    <input type="number" id="add-protein" step="0.1">
+                </div>
+                <div class="form-group">
+                    <label>葡萄糖(mmol/L)</label>
+                    <input type="number" id="add-glucose" step="0.1">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>维生素(mg)</label>
+                    <input type="number" id="add-vitamins" step="0.1">
+                </div>
+                <div class="form-group">
+                    <label>膳食纤维(克)</label>
+                    <input type="number" id="add-dietary-fiber" step="0.1">
+                </div>
+            </div>
+            
+            <!-- 睡眠指标 -->
+            <h3 style="margin-top: 15px; margin-bottom: 10px; color: #2c3e50;">睡眠指标</h3>
             <div class="form-row">
                 <div class="form-group">
                     <label>睡眠时长(小时)</label>
                     <input type="number" id="add-sleep-duration" step="0.1">
                 </div>
                 <div class="form-group">
-                    <label>睡眠质量</label>
+                    <label>睡眠质量(0-100)</label>
                     <input type="number" id="add-sleep-quality" step="0.1" min="0" max="100">
+                </div>
+            </div>
+            
+            <!-- 其他健康指标 -->
+            <h3 style="margin-top: 15px; margin-bottom: 10px; color: #2c3e50;">其他健康指标</h3>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>压力水平(0-100)</label>
+                    <input type="number" id="add-stress" step="0.1" min="0" max="100">
+                </div>
+                <div class="form-group">
+                    <label>心率(次/分)</label>
+                    <input type="number" id="add-heart-rate">
                 </div>
             </div>
             <div class="form-row">
                 <div class="form-group">
-                    <label>压力水平</label>
-                    <input type="number" id="add-stress" step="0.1" min="0" max="100">
+                    <label>正念评分(0-100)</label>
+                    <input type="number" id="add-mindfulness" step="0.1" min="0" max="100">
                 </div>
                 <div class="form-group">
-                    <label>心率</label>
-                    <input type="number" id="add-heart-rate">
+                    <label>水分摄入(升)</label>
+                    <input type="number" id="add-water-intake" step="0.1">
                 </div>
             </div>
-            <div class="form-group">
+            <div class="form-row">
+                <div class="form-group">
+                    <label>身体质量指数(BMI)</label>
+                    <input type="number" id="add-bmi" step="0.1">
+                </div>
+                <div class="form-group">
+                    <label>酒精摄入(标准单位)</label>
+                    <input type="number" id="add-alcohol" step="0.1">
+                </div>
+            </div>
+            <div class="form-row">
+                <div class="form-group">
+                    <label>吸烟(支数)</label>
+                    <input type="number" id="add-smoking" step="1" min="0">
+                </div>
+                <div class="form-group">
+                    <label>总体健康评分(0-100)</label>
+                    <input type="number" id="add-overall-health-score" step="0.1" min="0" max="100">
+                </div>
+            </div>
+            
+            <!-- 健康状态 -->
+            <div class="form-group" style="margin-top: 15px;">
                 <label>健康状态</label>
                 <select id="add-status">
                     <option value="">自动评估</option>
-                    <option value="Poor">Poor</option>
-                    <option value="Average">Average</option>
-                    <option value="Good">Good</option>
+                    <option value="Poor">较差</option>
+                    <option value="Average">一般</option>
+                    <option value="Good">良好</option>
                 </select>
             </div>
             <button type="submit" class="btn btn-primary">保存</button>
@@ -89,12 +223,22 @@
         <table id="data-table">
             <thead>
                 <tr>
+                    <th style="width: 40px;">
+                        <input type="checkbox" id="select-all-checkbox" onchange="toggleSelectAll()" style="cursor: pointer;">
+                    </th>
+                    <th>用户</th>
                     <th>日期</th>
-                    <th>运动时长</th>
-                    <th>步数</th>
+                    <th>体力活动</th>
                     <th>营养评分</th>
                     <th>睡眠时长</th>
                     <th>压力水平</th>
+                    <th>正念</th>
+                    <th>水分摄入</th>
+                    <th>体重指数</th>
+                    <th>酒精</th>
+                    <th>吸烟</th>
+                    <th>总体健康评分</th>
+                    <th>综合评分</th>
                     <th>健康状态</th>
                     <th>操作</th>
                 </tr>
@@ -107,7 +251,9 @@
     <div class="pagination" id="pagination"></div>
 </div>
 
-<script src="{{ url_for('static', filename='js/data.js') }}"></script>
+<script src="{{ url_for('static', filename='js/data.js') }}?v=2.0"></script>
 {% endblock %}
+
+
 
 

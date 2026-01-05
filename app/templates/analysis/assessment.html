@@ -1,0 +1,1286 @@
+{% extends "base.html" %}
+
+{% block page_title %}智能健康评估{% endblock %}
+
+{% block breadcrumb %}
+<span>主页</span> / <span>数据分析</span> / <span>智能健康评估</span>
+{% endblock %}
+
+{% block extra_head %}
+<style>
+    .assessment-container {
+        max-width: 1200px;
+        margin: 0 auto;
+        padding: 20px;
+    }
+    
+    .assessment-header {
+        background: linear-gradient(135deg, #a8edea 0%, #fed6e3 100%);
+        border-radius: 12px;
+        padding: 30px;
+        margin-bottom: 30px;
+        text-align: center;
+        color: #2c3e50;
+    }
+    
+    .assessment-header h1 {
+        font-size: 2rem;
+        margin-bottom: 10px;
+    }
+    
+    .assessment-header p {
+        font-size: 1rem;
+        opacity: 0.8;
+    }
+    
+    .score-breakdown {
+        margin-top: 20px;
+        padding: 20px;
+        background: #f8f9fa;
+        border-radius: 8px;
+    }
+    
+    .score-item {
+        display: flex;
+        justify-content: space-between;
+        padding: 10px 0;
+        border-bottom: 1px solid #e9ecef;
+    }
+    
+    .score-item:last-child {
+        border-bottom: none;
+    }
+    
+    .score-standard {
+        font-size: 0.85rem;
+        color: #7f8c8d;
+        margin-top: 5px;
+        font-style: italic;
+    }
+    
+    .data-import-section {
+        background: white;
+        border-radius: 12px;
+        padding: 20px;
+        margin-bottom: 20px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        border: 2px dashed #3498db;
+    }
+    
+    .data-import-section h3 {
+        font-size: 1.1rem;
+        color: #2c3e50;
+        margin-bottom: 15px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    
+    .import-controls {
+        display: flex;
+        gap: 15px;
+        align-items: center;
+        flex-wrap: wrap;
+    }
+    
+    .import-controls select {
+        flex: 1;
+        min-width: 250px;
+        padding: 10px;
+        border: 2px solid #e9ecef;
+        border-radius: 6px;
+        font-size: 0.95rem;
+    }
+    
+    .import-controls select:focus {
+        outline: none;
+        border-color: #3498db;
+    }
+    
+    .import-btn {
+        background: linear-gradient(135deg, #3498db 0%, #2980b9 100%);
+        color: white;
+        border: none;
+        padding: 10px 20px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 0.95rem;
+        font-weight: 600;
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    
+    .import-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(52, 152, 219, 0.4);
+    }
+    
+    .import-btn:disabled {
+        background: #bdc3c7;
+        cursor: not-allowed;
+        transform: none;
+    }
+    
+    .clear-btn {
+        background: linear-gradient(135deg, #95a5a6 0%, #7f8c8d 100%);
+        color: white;
+        border: none;
+        padding: 10px 20px;
+        border-radius: 6px;
+        cursor: pointer;
+        font-size: 0.95rem;
+        font-weight: 600;
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+    }
+    
+    .clear-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 4px 12px rgba(149, 165, 166, 0.4);
+    }
+    
+    .record-info {
+        margin-top: 15px;
+        padding: 10px;
+        background: #e8f5e9;
+        border-radius: 6px;
+        font-size: 0.9rem;
+        color: #2e7d32;
+        display: none;
+    }
+    
+    .record-info.show {
+        display: block;
+    }
+    
+    .form-section {
+        background: white;
+        border-radius: 12px;
+        padding: 25px;
+        margin-bottom: 20px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+    }
+    
+    .form-section h2 {
+        font-size: 1.3rem;
+        color: #2c3e50;
+        margin-bottom: 20px;
+        padding-bottom: 10px;
+        border-bottom: 2px solid #3498db;
+    }
+    
+    .form-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 20px;
+    }
+    
+    .form-group {
+        display: flex;
+        flex-direction: column;
+    }
+    
+    .form-group label {
+        font-weight: 600;
+        color: #555;
+        margin-bottom: 8px;
+        font-size: 0.95rem;
+    }
+    
+    .form-group input,
+    .form-group select {
+        padding: 10px;
+        border: 2px solid #e9ecef;
+        border-radius: 6px;
+        font-size: 0.95rem;
+        transition: border-color 0.3s ease;
+    }
+    
+    .form-group input:focus,
+    .form-group select:focus {
+        outline: none;
+        border-color: #3498db;
+    }
+    
+    .form-group .unit {
+        font-size: 0.85rem;
+        color: #7f8c8d;
+        margin-top: 4px;
+    }
+    
+    .submit-btn {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border: none;
+        padding: 15px 40px;
+        font-size: 1.1rem;
+        border-radius: 8px;
+        cursor: pointer;
+        transition: transform 0.3s ease, box-shadow 0.3s ease;
+        display: block;
+        margin: 30px auto;
+        font-weight: 600;
+    }
+    
+    .submit-btn:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 8px 20px rgba(102, 126, 234, 0.4);
+    }
+    
+    .submit-btn:active {
+        transform: translateY(0);
+    }
+    
+    .result-container {
+        background: white;
+        border-radius: 12px;
+        padding: 30px;
+        margin-top: 30px;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        display: none;
+    }
+    
+    .result-container.show {
+        display: block;
+        animation: fadeIn 0.5s ease;
+    }
+    
+    @keyframes fadeIn {
+        from {
+            opacity: 0;
+            transform: translateY(20px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+    
+    .result-header {
+        text-align: center;
+        margin-bottom: 30px;
+    }
+    
+    .result-status {
+        display: inline-block;
+        padding: 15px 40px;
+        border-radius: 50px;
+        font-size: 1.5rem;
+        font-weight: 600;
+        margin-bottom: 15px;
+    }
+    
+    .result-status.good {
+        background: linear-gradient(135deg, #2ecc71 0%, #27ae60 100%);
+        color: white;
+    }
+    
+    .result-status.average {
+        background: linear-gradient(135deg, #f39c12 0%, #e67e22 100%);
+        color: white;
+    }
+    
+    .result-status.poor {
+        background: linear-gradient(135deg, #e74c3c 0%, #c0392b 100%);
+        color: white;
+    }
+    
+    .result-message {
+        font-size: 1.1rem;
+        color: #555;
+        line-height: 1.6;
+    }
+    
+    .result-details {
+        margin-top: 30px;
+        padding-top: 30px;
+        border-top: 2px solid #e9ecef;
+    }
+    
+    .result-details h3 {
+        font-size: 1.2rem;
+        color: #2c3e50;
+        margin-bottom: 15px;
+    }
+    
+    .result-details ul {
+        list-style: none;
+        padding: 0;
+    }
+    
+    .result-details li {
+        padding: 10px 0;
+        border-bottom: 1px solid #f0f0f0;
+        display: flex;
+        justify-content: space-between;
+    }
+    
+    .result-details li:last-child {
+        border-bottom: none;
+    }
+    
+    .result-details .label {
+        font-weight: 600;
+        color: #555;
+    }
+    
+    .result-details .value {
+        color: #2c3e50;
+    }
+    
+    .loading {
+        display: none;
+        text-align: center;
+        padding: 20px;
+    }
+    
+    .loading.show {
+        display: block;
+    }
+    
+    .spinner {
+        border: 4px solid #f3f3f3;
+        border-top: 4px solid #3498db;
+        border-radius: 50%;
+        width: 40px;
+        height: 40px;
+        animation: spin 1s linear infinite;
+        margin: 0 auto;
+    }
+    
+    @keyframes spin {
+        0% { transform: rotate(0deg); }
+        100% { transform: rotate(360deg); }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="assessment-container">
+    <div class="assessment-header">
+        <h1>📊 综合健康评分</h1>
+        <p>请输入您的健康数据，系统将根据WHO、中国营养学会等官方标准进行综合评分</p>
+    </div>
+    
+    <!-- 数据导入区域 -->
+    <div class="data-import-section">
+        <h3>
+            <span>📥</span>
+            <span>导入历史数据</span>
+        </h3>
+        <div class="import-controls">
+            <select id="record-select">
+                <option value="">-- 请选择要导入的历史记录 --</option>
+            </select>
+            <button type="button" class="import-btn" id="import-btn" onclick="importRecord()" disabled>导入单条数据</button>
+            <button type="button" class="clear-btn" onclick="clearForm()">清空表单</button>
+        </div>
+        <div class="record-info" id="record-info"></div>
+    </div>
+    
+    <!-- 批量评估区域 -->
+    <div class="data-import-section" style="margin-top: 20px;">
+        <h3>
+            <span>📊</span>
+            <span>批量健康评估</span>
+        </h3>
+        <div class="import-controls">
+            <label style="font-weight: 500;">开始日期:</label>
+            <input type="date" id="batch-start-date" style="padding: 8px; border: 2px solid #e9ecef; border-radius: 6px;">
+            <label style="font-weight: 500;">结束日期:</label>
+            <input type="date" id="batch-end-date" style="padding: 8px; border: 2px solid #e9ecef; border-radius: 6px;">
+            <button type="button" class="import-btn" onclick="batchAssess()">批量评估</button>
+        </div>
+        <div class="record-info" id="batch-info"></div>
+    </div>
+    
+    <!-- 一键评分所有数据区域 -->
+    <div class="data-import-section" style="margin-top: 20px; background: linear-gradient(135deg, #e3f2fd 0%, #bbdefb 100%); border: 2px solid #2196f3; border-radius: 12px; padding: 25px; box-shadow: 0 4px 12px rgba(33, 150, 243, 0.15); width: 100%;">
+        <div style="display: flex; align-items: center; justify-content: center; margin-bottom: 12px;">
+            <span style="font-size: 1.8rem; margin-right: 10px;">⚡</span>
+            <h3 style="margin: 0; color: #1565c0; font-size: 1.3rem; font-weight: 700; text-align: center;">一键评分我的所有数据</h3>
+        </div>
+        <div style="color: #555; font-size: 0.95rem; margin-bottom: 20px; line-height: 1.6; text-align: center;">
+            快速评估我的数据管理中的所有数据，并将综合评分自动导入到数据管理界面
+        </div>
+        <div class="import-controls" style="display: flex; justify-content: center; align-items: center; padding: 15px 0;">
+            <button type="button" class="import-btn" onclick="quickAssessAllData()" style="background: linear-gradient(135deg, #2196f3 0%, #1976d2 100%); color: white; font-weight: 600; padding: 14px 40px; font-size: 1.05rem; border: none; border-radius: 8px; cursor: pointer; box-shadow: 0 4px 12px rgba(33, 150, 243, 0.3); transition: all 0.3s ease; display: flex; align-items: center; gap: 8px;" onmouseover="this.style.transform='translateY(-2px)'; this.style.boxShadow='0 6px 16px rgba(33, 150, 243, 0.4)';" onmouseout="this.style.transform='translateY(0)'; this.style.boxShadow='0 4px 12px rgba(33, 150, 243, 0.3)';">
+                <span>🚀</span>
+                <span>一键评分并导入</span>
+            </button>
+        </div>
+        <div class="record-info" id="quick-assess-info" style="margin-top: 15px; min-height: 20px;"></div>
+    </div>
+    
+    <form id="assessment-form">
+        <!-- 基础健康指标 -->
+        <div class="form-section">
+            <h2>📊 基础健康指标</h2>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>体力活动时长</label>
+                    <input type="number" name="physical_activity" step="any" min="0" max="120" placeholder="请输入分钟数">
+                    <span class="unit">单位：分钟/天（0-120分钟）</span>
+                </div>
+                <div class="form-group">
+                    <label>营养评分</label>
+                    <input type="number" name="nutrition_score" step="any" min="0" max="10" placeholder="0-10分">
+                    <span class="unit">单位：分（0-10）</span>
+                </div>
+                <div class="form-group">
+                    <label>睡眠时长</label>
+                    <input type="number" name="sleep_duration" step="any" min="3" max="10" placeholder="请输入小时数">
+                    <span class="unit">单位：小时/天（3-10小时）</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 其他健康指标 -->
+        <div class="form-section">
+            <h2>💊 其他健康指标</h2>
+            <div class="form-grid">
+                <div class="form-group">
+                    <label>压力水平</label>
+                    <input type="number" name="stress_level" step="any" min="1" max="10" placeholder="1-10分">
+                    <span class="unit">单位：分（1-10，10=非常高）</span>
+                </div>
+                <div class="form-group">
+                    <label>正念</label>
+                    <input type="number" name="mindfulness" step="any" min="0" max="60" placeholder="0-60分钟">
+                    <span class="unit">单位：分钟/天（0-60分钟）</span>
+                </div>
+                <div class="form-group">
+                    <label>水分摄入</label>
+                    <input type="number" name="water_intake" step="any" min="0.5" max="5.0" step="0.1" placeholder="请输入升数">
+                    <span class="unit">单位：升/天（0.5-5.0升）</span>
+                </div>
+                <div class="form-group">
+                    <label>BMI（身体质量指数）</label>
+                    <input type="number" name="bmi" step="any" min="18" max="40" placeholder="请输入BMI值">
+                    <span class="unit">正常范围：18-40</span>
+                </div>
+                <div class="form-group">
+                    <label>酒精</label>
+                    <input type="number" name="alcohol" step="any" min="0" max="20" placeholder="请输入单位数">
+                    <span class="unit">单位：单位/周（0-20）</span>
+                </div>
+                <div class="form-group">
+                    <label>吸烟</label>
+                    <input type="number" name="smoking" step="any" min="0" max="30" placeholder="请输入支数">
+                    <span class="unit">单位：支/天（0-30，0表示不吸烟）</span>
+                </div>
+                <div class="form-group">
+                    <label>总体健康评分</label>
+                    <input type="number" name="overall_health_score" step="any" min="0" max="100" placeholder="0-100分">
+                    <span class="unit">单位：分（0-100）</span>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 保存选项 -->
+        <div class="form-section" style="margin-top: 20px; padding: 15px; background: #e8f5e9; border-radius: 8px; border: 1px solid #4caf50;">
+            <h2 style="margin-top: 0; margin-bottom: 15px;">💾 保存到数据库</h2>
+            <div style="display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
+                <div class="form-group" style="flex: 1; min-width: 200px;">
+                    <label>记录日期</label>
+                    <input type="date" id="assessment-date" style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                </div>
+                <div style="display: flex; align-items: center; gap: 10px;">
+                    <label style="display: flex; align-items: center; gap: 5px; cursor: pointer;">
+                        <input type="checkbox" id="save-to-db" style="margin: 0; width: 18px; height: 18px;">
+                        <span>保存综合评分到数据库</span>
+                    </label>
+                </div>
+            </div>
+            <div style="margin-top: 10px; font-size: 0.85rem; color: #666;">
+                💡 提示：勾选后，评估结果将保存到数据管理界面，可在"综合评分"列中查看
+            </div>
+        </div>
+        
+        <button type="submit" class="submit-btn">🚀 开始评估</button>
+    </form>
+    
+    <div class="loading" id="loading">
+        <div class="spinner"></div>
+        <p style="margin-top: 15px; color: #555;">AI正在分析您的健康数据...</p>
+    </div>
+    
+    <div class="result-container" id="result-container">
+        <div class="result-header">
+            <div class="result-status" id="result-status"></div>
+            <div class="result-message" id="result-message"></div>
+        </div>
+        <div class="result-details">
+            <h3>📊 评估详情</h3>
+            <ul id="result-details-list"></ul>
+        </div>
+    </div>
+    
+    <!-- 批量评估结果容器 -->
+    <div class="result-container" id="batch-result-container" style="display: none;">
+        <div class="result-header">
+            <h2 style="margin-bottom: 20px;">📊 批量综合评分结果</h2>
+            <div id="batch-summary" style="margin-bottom: 20px;"></div>
+        </div>
+        <div class="result-details">
+            <h3>评估详情列表</h3>
+            <div style="overflow-x: auto;">
+                <table style="width: 100%; border-collapse: collapse; margin-top: 15px;">
+                    <thead>
+                        <tr style="background: #f8f9fa;">
+                            <th style="padding: 10px; border: 1px solid #dee2e6; text-align: left;">日期</th>
+                            <th style="padding: 10px; border: 1px solid #dee2e6; text-align: left;">综合评分</th>
+                            <th style="padding: 10px; border: 1px solid #dee2e6; text-align: left;">健康等级</th>
+                        </tr>
+                    </thead>
+                    <tbody id="batch-result-table-body">
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+// 存储用户历史记录
+let userRecords = [];
+
+// 页面加载时获取历史记录
+document.addEventListener('DOMContentLoaded', async function() {
+    // 设置评估表单的默认日期为今天
+    const today = new Date().toISOString().split('T')[0];
+    const assessmentDateInput = document.getElementById('assessment-date');
+    if (assessmentDateInput) {
+        assessmentDateInput.value = today;
+    }
+    // 设置默认日期范围（最近7天）
+    const endDate = new Date();
+    const startDate = new Date();
+    startDate.setDate(endDate.getDate() - 6);
+    
+    document.getElementById('batch-start-date').value = startDate.toISOString().split('T')[0];
+    document.getElementById('batch-end-date').value = endDate.toISOString().split('T')[0];
+    
+    // 设置一键评分的默认日期范围
+    const quickStartDate = document.getElementById('quick-assess-start-date');
+    const quickEndDate = document.getElementById('quick-assess-end-date');
+    if (quickStartDate) quickStartDate.value = startDate.toISOString().split('T')[0];
+    if (quickEndDate) quickEndDate.value = endDate.toISOString().split('T')[0];
+    
+    
+    await loadUserRecords();
+    
+    // 监听下拉选择框变化
+    document.getElementById('record-select').addEventListener('change', function() {
+        const importBtn = document.getElementById('import-btn');
+        importBtn.disabled = !this.value;
+    });
+    
+    // 监听日期范围变化，重新加载记录
+    document.getElementById('batch-start-date').addEventListener('change', loadUserRecords);
+    document.getElementById('batch-end-date').addEventListener('change', loadUserRecords);
+});
+
+// 加载用户历史记录
+async function loadUserRecords() {
+    try {
+        // 获取日期范围
+        const startDate = document.getElementById('batch-start-date')?.value;
+        const endDate = document.getElementById('batch-end-date')?.value;
+        
+        let url = '/analysis/user_records';
+        if (startDate && endDate) {
+            url += `?start_date=${startDate}&end_date=${endDate}`;
+        }
+        
+        const response = await fetch(url);
+        const result = await response.json();
+        
+        if (result.success) {
+            userRecords = result.records;
+            const select = document.getElementById('record-select');
+            
+            // 清空现有选项（保留第一个提示选项）
+            select.innerHTML = '<option value="">-- 请选择要导入的历史记录 --</option>';
+            
+            if (userRecords.length === 0) {
+                const option = document.createElement('option');
+                option.value = '';
+                option.textContent = '-- 暂无历史记录 --';
+                option.disabled = true;
+                select.appendChild(option);
+            } else {
+                userRecords.forEach(record => {
+                    const option = document.createElement('option');
+                    option.value = record.id;
+                    const date = new Date(record.date);
+                    const dateStr = date.toLocaleDateString('zh-CN');
+                    const status = formatHealthStatus(record.health_status);
+                    const score = record.overall_health_score ? record.overall_health_score.toFixed(1) : 'N/A';
+                    option.textContent = `${dateStr} - ${status} (评分: ${score})`;
+                    select.appendChild(option);
+                });
+            }
+        } else {
+            console.error('加载历史记录失败:', result.message);
+        }
+    } catch (error) {
+        console.error('加载历史记录出错:', error);
+    }
+}
+
+// 格式化健康状态
+function formatHealthStatus(status) {
+    const statusMap = {
+        'Good': '良好',
+        'Average': '一般',
+        'Poor': '较差'
+    };
+    return statusMap[status] || status || '未评估';
+}
+
+// 导入选中的记录
+function importRecord() {
+    const select = document.getElementById('record-select');
+    const recordId = parseInt(select.value);
+    
+    if (!recordId) {
+        alert('请先选择一条历史记录');
+        return;
+    }
+    
+    // 查找选中的记录
+    const record = userRecords.find(r => r.id === recordId);
+    if (!record) {
+        alert('未找到选中的记录');
+        return;
+    }
+    
+    // 填充表单（需要将数据库格式转换为前端显示格式）
+    const form = document.getElementById('assessment-form');
+    const data = record.data;
+    
+    // 单位转换映射：数据库格式 -> 前端显示格式
+    const fieldMappings = {
+        'physical_activity': (val) => val ? Math.round(val) : '',  // 分钟，直接显示
+        'nutrition_score': (val) => val ? (val / 10).toFixed(1) : '',  // 0-100 -> 0-10
+        'sleep_duration': (val) => val || '',  // 小时，直接显示
+        'stress_level': (val) => val ? ((val / 100 * 9) + 1).toFixed(1) : '',  // 0-100 -> 1-10
+        'mindfulness': (val) => val ? Math.round(val * 0.6) : '',  // 0-100 -> 0-60分钟
+        'water_intake': (val) => val || '',  // 升，直接显示
+        'bmi': (val) => val || '',  // BMI，直接显示
+        'alcohol': (val) => val ? (val * 7).toFixed(1) : '',  // 单位/天 -> 单位/周
+        'smoking': (val) => val || '',  // 支/天，直接显示
+        'overall_health_score': (val) => val || ''  // 总体健康评分，直接显示
+    };
+    
+    // 填充所有字段（应用单位转换）
+    Object.keys(data).forEach(key => {
+        const input = form.querySelector(`[name="${key}"]`);
+        if (input && data[key] !== null && data[key] !== undefined && data[key] !== '') {
+            // 如果有转换函数，使用转换函数；否则直接使用原值
+            if (fieldMappings[key]) {
+                input.value = fieldMappings[key](data[key]);
+            } else {
+                input.value = data[key];
+            }
+        }
+    });
+    
+    // 显示记录信息
+    const infoEl = document.getElementById('record-info');
+    const date = new Date(record.date);
+    const dateStr = date.toLocaleDateString('zh-CN');
+    const status = formatHealthStatus(record.health_status);
+    infoEl.innerHTML = `✅ 已导入 ${dateStr} 的记录（原健康状态：${status}）`;
+    infoEl.classList.add('show');
+    
+    // 滚动到表单顶部
+    form.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
+
+// 清空表单
+function clearForm() {
+    const form = document.getElementById('assessment-form');
+    const inputs = form.querySelectorAll('input[type="number"]');
+    
+    inputs.forEach(input => {
+        input.value = '';
+    });
+    
+    // 重置下拉选择
+    document.getElementById('record-select').value = '';
+    document.getElementById('import-btn').disabled = true;
+    
+    // 隐藏记录信息
+    document.getElementById('record-info').classList.remove('show');
+    
+    // 隐藏结果
+    document.getElementById('result-container').classList.remove('show');
+    document.getElementById('batch-result-container').style.display = 'none';
+}
+
+// 批量评估
+async function batchAssess() {
+    const startDate = document.getElementById('batch-start-date').value;
+    const endDate = document.getElementById('batch-end-date').value;
+    
+    if (!startDate || !endDate) {
+        alert('请选择开始日期和结束日期');
+        return;
+    }
+    
+    if (new Date(startDate) > new Date(endDate)) {
+        alert('开始日期不能晚于结束日期');
+        return;
+    }
+    
+    // 显示加载
+    const batchInfo = document.getElementById('batch-info');
+    batchInfo.innerHTML = '<span style="color: #3498db;">正在评估...</span>';
+    batchInfo.classList.add('show');
+    
+    // 隐藏单个评估结果
+    document.getElementById('result-container').classList.remove('show');
+    document.getElementById('batch-result-container').style.display = 'none';
+    
+    try {
+        const response = await fetch('/analysis/batch_assess', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                start_date: startDate,
+                end_date: endDate
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            displayBatchResult(result);
+            // 重新加载历史记录（使用选择的日期范围）
+            await loadUserRecords();
+        } else {
+            batchInfo.innerHTML = `<span style="color: red;">评估失败: ${result.message}</span>`;
+        }
+    } catch (error) {
+        batchInfo.innerHTML = `<span style="color: red;">评估出错: ${error.message}</span>`;
+    }
+}
+
+// 显示批量评估结果
+function displayBatchResult(result) {
+    const container = document.getElementById('batch-result-container');
+    const summary = document.getElementById('batch-summary');
+    const tableBody = document.getElementById('batch-result-table-body');
+    
+    // 显示统计信息（综合评分）
+    const levelMap = {
+        '优秀': { color: '#2ecc71', text: '优秀' },
+        '良好': { color: '#3498db', text: '良好' },
+        '一般': { color: '#f39c12', text: '一般' },
+        '较差': { color: '#e74c3c', text: '较差' }
+    };
+    
+    let summaryHtml = '<div style="display: grid; grid-template-columns: repeat(5, 1fr); gap: 15px; margin-bottom: 20px;">';
+    
+    // 评估总数
+    summaryHtml += `<div style="padding: 15px; background: #e3f2fd; border-radius: 8px;">
+        <strong>评估总数:</strong><br>
+        <span style="font-size: 1.5rem; color: #2196f3;">${result.total}</span>
+    </div>`;
+    
+    // 平均分
+    summaryHtml += `<div style="padding: 15px; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); border-radius: 8px; color: white;">
+        <strong>平均评分:</strong><br>
+        <span style="font-size: 1.5rem; font-weight: 700;">${result.avg_score || 0}</span>
+        <span style="font-size: 1rem; opacity: 0.9;">分</span>
+    </div>`;
+    
+    // 各等级统计
+    ['优秀', '良好', '一般', '较差'].forEach(level => {
+        const count = result.level_count[level] || 0;
+        const percentage = result.total > 0 ? ((count / result.total) * 100).toFixed(1) : 0;
+        const levelInfo = levelMap[level];
+        summaryHtml += `<div style="padding: 15px; background: ${levelInfo.color}20; border-radius: 8px; border-left: 4px solid ${levelInfo.color};">
+            <strong>${levelInfo.text}:</strong><br>
+            <span style="font-size: 1.5rem; color: ${levelInfo.color}; font-weight: 700;">${count}</span>
+            <span style="font-size: 0.9rem; color: #666;">(${percentage}%)</span>
+        </div>`;
+    });
+    
+    summaryHtml += '</div>';
+    
+    summary.innerHTML = summaryHtml;
+    
+    // 显示详细列表
+    tableBody.innerHTML = result.results.map(item => {
+        const date = new Date(item.date);
+        const dateStr = date.toLocaleDateString('zh-CN');
+        const overallScore = item.overall_score || 0;
+        const healthLevel = item.health_level || '一般';
+        const levelInfo = levelMap[healthLevel] || { color: '#95a5a6', text: healthLevel };
+        
+        // 确定评分颜色
+        let scoreColor = '#95a5a6';
+        if (overallScore >= 80) scoreColor = '#2ecc71';
+        else if (overallScore >= 60) scoreColor = '#3498db';
+        else if (overallScore >= 40) scoreColor = '#f39c12';
+        else scoreColor = '#e74c3c';
+        
+        return `
+            <tr>
+                <td style="padding: 10px; border: 1px solid #dee2e6;">${dateStr}</td>
+                <td style="padding: 10px; border: 1px solid #dee2e6;">
+                    <span style="font-size: 1.2rem; font-weight: 700; color: ${scoreColor};">
+                        ${overallScore.toFixed(1)}
+                    </span>
+                    <span style="color: #666; font-size: 0.9rem;">分</span>
+                </td>
+                <td style="padding: 10px; border: 1px solid #dee2e6;">
+                    <span style="padding: 4px 12px; border-radius: 12px; background: ${levelInfo.color}; color: white; font-size: 0.9rem; font-weight: 600;">
+                        ${healthLevel}
+                    </span>
+                </td>
+            </tr>
+        `;
+    }).join('');
+    
+    // 显示容器
+    container.style.display = 'block';
+    container.classList.add('show');
+    
+    // 更新提示信息
+    const batchInfo = document.getElementById('batch-info');
+    batchInfo.innerHTML = `<span style="color: green;">✅ 成功评估 ${result.total} 条记录（${result.start_date} 至 ${result.end_date}），平均评分：${result.avg_score || 0}分。综合评分已自动导入到数据管理界面！</span>`;
+    
+    // 滚动到结果
+    container.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+document.getElementById('assessment-form').addEventListener('submit', async function(e) {
+    e.preventDefault();
+    
+    // 隐藏结果，显示加载
+    document.getElementById('result-container').classList.remove('show');
+    document.getElementById('loading').classList.add('show');
+    
+    // 收集表单数据
+    const formData = new FormData(e.target);
+    const data = {};
+    
+    // 转换表单数据为对象，只包含有值的字段，并进行单位转换
+    for (let [key, value] of formData.entries()) {
+        if (value && value.trim() !== '') {
+            const numValue = parseFloat(value);
+            if (!isNaN(numValue)) {
+                // 根据字段进行单位转换（输入新单位，转换为数据库存储单位）
+                if (key === 'physical_activity') {
+                    // 体力活动：数据库存储就是分钟，直接存储
+                    data[key] = numValue;
+                } else if (key === 'nutrition_score') {
+                    // 用户输入0-10，转换为0-100存储
+                    data[key] = numValue * 10;
+                } else if (key === 'stress_level') {
+                    // 用户输入1-10，转换为0-100存储（映射：1->10, 10->100）
+                    data[key] = ((numValue - 1) / 9) * 100;
+                } else if (key === 'mindfulness') {
+                    // 用户输入0-60分钟，转换为0-100存储
+                    data[key] = numValue / 0.6;
+                } else if (key === 'alcohol') {
+                    // 用户输入单位/周，转换为单位/天存储
+                    data[key] = numValue / 7;
+                } else {
+                    data[key] = numValue;
+                }
+            } else {
+                data[key] = value;
+            }
+        }
+    }
+    
+    // 获取保存选项
+    const saveToDb = document.getElementById('save-to-db').checked;
+    const recordDate = document.getElementById('assessment-date').value;
+    
+    if (saveToDb && !recordDate) {
+        alert('请选择记录日期');
+        return;
+    }
+    
+    // 添加保存选项到数据
+    if (saveToDb) {
+        data.save_to_db = true;
+        data.date = recordDate;
+    }
+    
+    try {
+        const response = await fetch('/analysis/assess', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(data)
+        });
+        
+        const result = await response.json();
+        
+        // 隐藏加载
+        document.getElementById('loading').classList.remove('show');
+        
+        if (result.success) {
+            // 显示结果
+            displayResult(result);
+            
+            // 如果保存成功，显示提示
+            if (result.saved) {
+                const savedMsg = document.createElement('div');
+                savedMsg.style.cssText = 'margin-top: 15px; padding: 10px; background: #d4edda; border: 1px solid #c3e6cb; border-radius: 4px; color: #155724;';
+                savedMsg.textContent = '✅ 综合评分已保存到数据库，可在数据管理界面查看';
+                document.getElementById('result-container').appendChild(savedMsg);
+            }
+        } else {
+            alert('评估失败：' + result.message);
+        }
+    } catch (error) {
+        document.getElementById('loading').classList.remove('show');
+        alert('评估出错：' + error.message);
+    }
+});
+
+function displayResult(result) {
+    // 显示综合评分
+    const overallScore = result.overall_score || 0;
+    const healthLevel = result.health_level || '一般';
+    const healthStatus = result.health_status || 'Average';
+    
+    const statusMap = {
+        '优秀': { class: 'good', color: '#2ecc71' },
+        '良好': { class: 'good', color: '#3498db' },
+        '一般': { class: 'average', color: '#f39c12' },
+        '较差': { class: 'poor', color: '#e74c3c' }
+    };
+    
+    const statusInfo = statusMap[healthLevel] || { class: 'average', color: '#f39c12' };
+    
+    // 设置综合评分显示
+    const statusEl = document.getElementById('result-status');
+    statusEl.innerHTML = `
+        <div style="font-size: 2.5rem; font-weight: 700; margin-bottom: 10px;">
+            ${overallScore}<span style="font-size: 1.5rem; color: rgba(255,255,255,0.8);">分</span>
+        </div>
+        <div style="font-size: 1.2rem;">${healthLevel}</div>
+    `;
+    statusEl.className = 'result-status ' + statusInfo.class;
+    
+    // 设置消息
+    document.getElementById('result-message').textContent = result.message || '评估完成';
+    
+    // 显示评分详情和依据
+    const detailsList = document.getElementById('result-details-list');
+    detailsList.innerHTML = '';
+    
+    if (result.score_details && result.score_details.length > 0) {
+        // 添加总分信息
+        const totalLi = document.createElement('li');
+        totalLi.style.cssText = 'background: #f8f9fa; padding: 15px; border-radius: 8px; margin-bottom: 15px;';
+        totalLi.innerHTML = `
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+                <span class="label" style="font-size: 1.1rem; font-weight: 700;">综合评分</span>
+                <span class="value" style="font-size: 1.3rem; font-weight: 700; color: ${statusInfo.color};">
+                    ${result.overall_score || 0} 分
+                </span>
+            </div>
+            <div style="margin-top: 10px; font-size: 0.9rem; color: #666;">
+                评分公式：Health Score = 0.2×体力活动 + 5×营养评分 + 3×睡眠时长 + 5×水分摄入 + 2×正念 - 2×压力水平 - 1.5×酒精 - 1.5×吸烟 - 1.2×(BMI-22)
+            </div>
+        `;
+        detailsList.appendChild(totalLi);
+        
+        // 显示各项指标评分
+        result.score_details.forEach(detail => {
+            const li = document.createElement('li');
+            li.style.cssText = 'padding: 15px; border-radius: 8px; margin-bottom: 10px; background: #f8f9fa;';
+            
+            // 确定等级颜色
+            let levelColor = '#95a5a6';
+            if (detail.level === '优秀') levelColor = '#2ecc71';
+            else if (detail.level === '良好') levelColor = '#3498db';
+            else if (detail.level === '一般') levelColor = '#f39c12';
+            else levelColor = '#e74c3c';
+            
+            li.innerHTML = `
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+                    <span class="label" style="font-weight: 600; color: #2c3e50;">${detail.indicator}</span>
+                    <span style="display: flex; align-items: center; gap: 10px;">
+                        <span style="color: #666; font-size: 0.9rem;">${detail.value}${detail.unit}</span>
+                        <span style="font-weight: 700; color: ${levelColor};">
+                            ${detail.score >= 0 ? '+' : ''}${detail.score.toFixed(1)} 分
+                        </span>
+                        <span style="padding: 4px 10px; border-radius: 12px; background: ${levelColor}; color: white; font-size: 0.85rem;">
+                            ${detail.level}
+                        </span>
+                    </span>
+                </div>
+                <div style="font-size: 0.85rem; color: #7f8c8d; padding-top: 8px; border-top: 1px solid #e9ecef;">
+                    📋 评分依据：${detail.standard}
+                </div>
+            `;
+            detailsList.appendChild(li);
+        });
+    } else {
+        // 如果没有评分详情，显示输入数据
+        const fieldLabels = {
+            'physical_activity': '体力活动时长',
+            'nutrition_score': '营养评分',
+            'sleep_duration': '睡眠时长',
+            'stress_level': '压力水平',
+            'mindfulness': '正念评分',
+            'water_intake': '水分摄入',
+            'bmi': 'BMI',
+            'alcohol': '酒精摄入',
+            'smoking': '吸烟',
+            'overall_health_score': '总体健康评分'
+        };
+        
+        const units = {
+            'physical_activity': '分钟',
+            'nutrition_score': '分（0-10）',
+            'sleep_duration': '小时（3-10）',
+            'stress_level': '分（1-10）',
+            'mindfulness': '分钟（0-60）',
+            'water_intake': '升（0.5-5.0）',
+            'bmi': '（18-40）',
+            'alcohol': '单位/周（0-20）',
+            'smoking': '支/天（0-30）',
+            'overall_health_score': '分'
+        };
+        
+        for (let [key, value] of Object.entries(result.input_data || {})) {
+            if (value !== null && value !== undefined && value !== '') {
+                const label = fieldLabels[key] || key;
+                const unit = units[key] || '';
+                const displayValue = typeof value === 'number' ? value.toFixed(2) : value;
+                
+                const li = document.createElement('li');
+                li.innerHTML = `
+                    <span class="label">${label}:</span>
+                    <span class="value">${displayValue} ${unit}</span>
+                `;
+                detailsList.appendChild(li);
+            }
+        }
+    }
+    
+    // 显示结果容器
+    document.getElementById('result-container').classList.add('show');
+    
+    // 滚动到结果
+    document.getElementById('result-container').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+// 一键评分所有数据
+async function quickAssessAllData() {
+    const infoDiv = document.getElementById('quick-assess-info');
+    
+    if (!confirm('确定要评估我的所有数据吗？这将评估数据管理中的所有记录并导入综合评分。')) {
+        return;
+    }
+    
+    infoDiv.innerHTML = '<span style="color: #3498db; font-weight: 600;">⏳ 正在评估我的所有数据并导入综合评分，请稍候...</span>';
+    
+    try {
+        const requestData = {
+            assess_all: true  // 标记为评估所有数据
+        };
+        
+        const response = await fetch('/analysis/batch_assess', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify(requestData)
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            const levelCounts = result.level_count || {};
+            const avgScore = result.avg_score || 0;
+            
+            // 显示成功提示
+            showSuccessMessage('✅ 评分成功！综合评分已自动导入到数据管理界面。');
+            
+            let infoHtml = `<div style="background: linear-gradient(135deg, #e8f5e9 0%, #c8e6c9 100%); padding: 20px; border-radius: 12px; margin-top: 10px; border: 2px solid #4caf50; box-shadow: 0 4px 12px rgba(76, 175, 80, 0.2);">`;
+            infoHtml += `<div style="display: flex; align-items: center; margin-bottom: 15px; padding-bottom: 15px; border-bottom: 2px solid rgba(76, 175, 80, 0.3);">`;
+            infoHtml += `<span style="font-size: 2rem; margin-right: 12px;">✅</span>`;
+            infoHtml += `<div style="flex: 1;">`;
+            infoHtml += `<div style="font-size: 1.3rem; font-weight: 700; color: #2c3e50; margin-bottom: 5px;">评分完成！</div>`;
+            infoHtml += `<div style="font-size: 0.95rem; color: #555;">综合评分已成功导入到数据管理界面</div>`;
+            infoHtml += `</div>`;
+            infoHtml += `</div>`;
+            
+            infoHtml += `<div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 20px;">`;
+            infoHtml += `<div style="background: white; padding: 15px; border-radius: 8px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">`;
+            infoHtml += `<div style="font-size: 0.9rem; color: #666; margin-bottom: 8px;">评估总数</div>`;
+            infoHtml += `<div style="font-weight: 700; font-size: 1.8rem; color: #2196f3;">${result.total}</div>`;
+            infoHtml += `<div style="font-size: 0.85rem; color: #999; margin-top: 5px;">条记录</div>`;
+            infoHtml += `</div>`;
+            infoHtml += `<div style="background: white; padding: 15px; border-radius: 8px; text-align: center; box-shadow: 0 2px 8px rgba(0,0,0,0.1);">`;
+            infoHtml += `<div style="font-size: 0.9rem; color: #666; margin-bottom: 8px;">平均评分</div>`;
+            infoHtml += `<div style="font-weight: 700; font-size: 1.8rem; color: #4caf50;">${avgScore}</div>`;
+            infoHtml += `<div style="font-size: 0.85rem; color: #999; margin-top: 5px;">分</div>`;
+            infoHtml += `</div>`;
+            infoHtml += `</div>`;
+            
+            infoHtml += `<div style="margin-bottom: 15px;">`;
+            infoHtml += `<div style="font-size: 1rem; font-weight: 600; color: #2c3e50; margin-bottom: 12px;">📊 评分分布</div>`;
+            infoHtml += `<div style="display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px;">`;
+            
+            const levelMap = {
+                '优秀': { color: '#2ecc71', icon: '🌟', bg: '#e8f5e9' },
+                '良好': { color: '#3498db', icon: '👍', bg: '#e3f2fd' },
+                '一般': { color: '#f39c12', icon: '⚡', bg: '#fff3e0' },
+                '较差': { color: '#e74c3c', icon: '⚠️', bg: '#ffebee' }
+            };
+            
+            ['优秀', '良好', '一般', '较差'].forEach(level => {
+                const count = levelCounts[level] || 0;
+                const percentage = result.total > 0 ? ((count / result.total) * 100).toFixed(1) : 0;
+                const levelInfo = levelMap[level] || { color: '#95a5a6', icon: '📊', bg: '#f5f5f5' };
+                infoHtml += `<div style="background: ${levelInfo.bg}; padding: 12px; border-radius: 8px; text-align: center; border: 2px solid ${levelInfo.color}; box-shadow: 0 2px 6px rgba(0,0,0,0.1);">`;
+                infoHtml += `<div style="font-size: 1.1rem; margin-bottom: 8px;">${levelInfo.icon}</div>`;
+                infoHtml += `<div style="font-size: 0.85rem; color: #666; margin-bottom: 5px; font-weight: 500;">${level}</div>`;
+                infoHtml += `<div style="font-weight: 700; font-size: 1.4rem; color: ${levelInfo.color}; margin-bottom: 3px;">${count}</div>`;
+                infoHtml += `<div style="font-size: 0.8rem; color: #999;">${percentage}%</div>`;
+                infoHtml += `</div>`;
+            });
+            
+            infoHtml += `</div>`;
+            infoHtml += `</div>`;
+            
+            infoHtml += `<div style="background: rgba(33, 150, 243, 0.1); padding: 15px; border-radius: 8px; border-left: 4px solid #2196f3; margin-top: 15px;">`;
+            infoHtml += `<div style="display: flex; align-items: center; color: #1565c0;">`;
+            infoHtml += `<span style="font-size: 1.3rem; margin-right: 10px;">✨</span>`;
+            infoHtml += `<div style="font-weight: 600; font-size: 1rem;">提示：可在"数据管理"界面的"综合评分"列中查看所有记录的评分详情</div>`;
+            infoHtml += `</div>`;
+            infoHtml += `</div>`;
+            infoHtml += `</div>`;
+            
+            infoDiv.innerHTML = infoHtml;
+        } else {
+            infoDiv.innerHTML = `<div style="background: #ffebee; padding: 15px; border-radius: 8px; border: 2px solid #e74c3c; color: #c62828; font-weight: 600;">❌ 评估失败: ${result.message}</div>`;
+            showErrorMessage(`评估失败: ${result.message}`);
+        }
+    } catch (error) {
+        infoDiv.innerHTML = `<div style="background: #ffebee; padding: 15px; border-radius: 8px; border: 2px solid #e74c3c; color: #c62828; font-weight: 600;">❌ 评估出错: ${error.message}</div>`;
+        showErrorMessage(`评估出错: ${error.message}`);
+        console.error('一键评分出错:', error);
+    }
+}
+
+// 显示成功提示消息
+function showSuccessMessage(message) {
+    // 创建提示框
+    const toast = document.createElement('div');
+    toast.style.cssText = `
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        background: linear-gradient(135deg, #4caf50 0%, #2e7d32 100%);
+        color: white;
+        padding: 16px 24px;
+        border-radius: 8px;
+        box-shadow: 0 4px 16px rgba(76, 175, 80, 0.4);
+        z-index: 10000;
+        font-weight: 600;
+        font-size: 1rem;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        animation: slideInRight 0.3s ease-out;
+        min-width: 300px;
+    `;
+    toast.innerHTML = `<span style="font-size: 1.3rem;">✅</span><span>${message}</span>`;
+    
+    // 添加动画样式
+    if (!document.getElementById('toast-animations')) {
+        const style = document.createElement('style');
+        style.id = 'toast-animations';
+        style.textContent = `
+            @keyframes slideInRight {
+                from {
+                    transform: translateX(100%);
+                    opacity: 0;
+                }
+                to {
+                    transform: translateX(0);
+                    opacity: 1;
+                }
+            }
+            @keyframes slideOutRight {
+                from {
+                    transform: translateX(0);
+                    opacity: 1;
+                }
+                to {
+                    transform: translateX(100%);
+                    opacity: 0;
+                }
+            }
+        `;
+        document.head.appendChild(style);
+    }
+    
+    document.body.appendChild(toast);
+    
+    // 3秒后自动消失
+    setTimeout(() => {
+        toast.style.animation = 'slideOutRight 0.3s ease-out';
+        setTimeout(() => {
+            if (toast.parentNode) {
+                toast.parentNode.removeChild(toast);
+            }
+        }, 300);
+    }, 3000);
+}
+
+// 显示错误提示消息
+function showErrorMessage(message) {
+    const toast = document.createElement('div');
+    toast.style.cssText = `
+        position: fixed;
+        top: 20px;
+        right: 20px;
+        background: linear-gradient(135deg, #e74c3c 0%, #c62828 100%);
+        color: white;
+        padding: 16px 24px;
+        border-radius: 8px;
+        box-shadow: 0 4px 16px rgba(231, 76, 60, 0.4);
+        z-index: 10000;
+        font-weight: 600;
+        font-size: 1rem;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        animation: slideInRight 0.3s ease-out;
+        min-width: 300px;
+    `;
+    toast.innerHTML = `<span style="font-size: 1.3rem;">❌</span><span>${message}</span>`;
+    
+    document.body.appendChild(toast);
+    
+    // 4秒后自动消失
+    setTimeout(() => {
+        toast.style.animation = 'slideOutRight 0.3s ease-out';
+        setTimeout(() => {
+            if (toast.parentNode) {
+                toast.parentNode.removeChild(toast);
+            }
+        }, 300);
+    }, 4000);
+}
+
+</script>
+{% endblock %}
+

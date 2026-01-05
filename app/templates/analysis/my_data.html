@@ -1,0 +1,956 @@
+{% extends "base.html" %}
+
+{% block page_title %}{% if current_user.role == 'admin' %}数据管理{% else %}我的数据{% endif %}{% endblock %}
+
+{% block breadcrumb %}
+<span>主页</span> / <span>{% if current_user.role == 'admin' %}数据管理{% else %}我的数据{% endif %}</span>
+{% endblock %}
+
+{% block extra_head %}
+<style>
+    .health-status-good {
+        background-color: #2ecc71;
+        color: white;
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-size: 0.85rem;
+        font-weight: 500;
+    }
+    .health-status-average {
+        background-color: #f39c12;
+        color: white;
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-size: 0.85rem;
+        font-weight: 500;
+    }
+    .health-status-poor {
+        background-color: #e74c3c;
+        color: white;
+        padding: 4px 8px;
+        border-radius: 4px;
+        font-size: 0.85rem;
+        font-weight: 500;
+    }
+    
+    /* 优化布局样式 */
+    .data-management-header {
+        display: flex;
+        flex-direction: column;
+        gap: 15px;
+        margin-bottom: 25px;
+    }
+    
+    .action-row {
+        display: flex;
+        align-items: center;
+        gap: 15px;
+        flex-wrap: wrap;
+    }
+    
+    .action-card {
+        background: white;
+        border-radius: 8px;
+        padding: 15px 20px;
+        box-shadow: 0 2px 4px rgba(0,0,0,0.08);
+        border: 1px solid #e0e0e0;
+        flex: 1;
+        min-width: 280px;
+    }
+    
+    .action-card h3 {
+        margin: 0 0 12px 0;
+        font-size: 0.95rem;
+        font-weight: 600;
+        color: #2c3e50;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+    
+    .action-card-content {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+    }
+    
+    .action-card.primary {
+        border-left: 4px solid #2196f3;
+    }
+    
+    .action-card.upload {
+        border-left: 4px solid #17a2b8;
+    }
+    
+    .action-card.import {
+        border-left: 4px solid #4caf50;
+    }
+    
+    .action-card.batch {
+        border-left: 4px solid #ffc107;
+    }
+    
+    .btn-group {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+    }
+    
+    /* 响应式设计 */
+    @media (max-width: 768px) {
+        .action-row {
+            flex-direction: column;
+        }
+        
+        .action-card {
+            min-width: 100%;
+        }
+        
+        .action-card-content {
+            flex-direction: column;
+            align-items: stretch;
+        }
+        
+        .action-card-content > * {
+            width: 100%;
+        }
+        
+        .btn-group {
+            width: 100%;
+        }
+        
+        .btn-group .btn {
+            flex: 1;
+            min-width: 120px;
+        }
+    }
+    
+    /* 消息提示样式优化 */
+    #my-data-upload-message,
+    #import-score-message {
+        margin-top: 8px;
+        padding: 6px 10px;
+        border-radius: 4px;
+        background: #f8f9fa;
+        font-size: 0.85rem;
+    }
+    
+    /* 输入框样式统一 */
+    .action-card input[type="file"],
+    .action-card input[type="date"],
+    .action-card select {
+        transition: border-color 0.3s, box-shadow 0.3s;
+    }
+    
+    .action-card input[type="file"]:focus,
+    .action-card input[type="date"]:focus,
+    .action-card select:focus {
+        outline: none;
+        border-color: #2196f3;
+        box-shadow: 0 0 0 2px rgba(33, 150, 243, 0.1);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="data-management-header">
+    <!-- 第一行：基础操作 -->
+    <div class="action-row">
+        <div class="action-card primary">
+            <h3>👤 基础操作</h3>
+            <div class="action-card-content">
+                {% if current_user.role == 'admin' %}
+                <label style="font-weight: 500; white-space: nowrap;">选择用户:</label>
+                <select id="user-select" onchange="loadMyData(1)" style="padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px; min-width: 150px;">
+                    <option value="">全部用户</option>
+                </select>
+                {% endif %}
+                <label style="font-weight: 500; white-space: nowrap; margin-left: 15px;">用户ID:</label>
+                <input type="text" id="user-health-id-search" placeholder="输入用户ID (如: health_10000)" 
+                       style="padding: 8px 12px; border: 1px solid #ddd; border-radius: 4px; min-width: 200px;"
+                       onkeypress="if(event.key === 'Enter') loadMyData(1)">
+                <button class="btn btn-secondary" onclick="loadMyData(1)" style="padding: 8px 15px;">🔍 搜索</button>
+                <button class="btn btn-secondary" onclick="clearUserHealthIdSearch()" style="padding: 8px 15px;">清除</button>
+                <div class="btn-group" style="margin-left: auto;">
+                    <button class="btn btn-primary" onclick="showAddMyDataForm()">➕ 添加数据</button>
+                    <button class="btn btn-secondary" onclick="loadMyData()">🔄 刷新</button>
+                </div>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 第二行：数据导入功能（仅管理员可见） -->
+    {% if current_user.role == 'admin' %}
+    <div class="action-row">
+        <div class="action-card upload">
+            <h3>📤 Excel数据导入</h3>
+            <div class="action-card-content">
+                <input type="file" id="my-data-file-input" accept=".xlsx,.xls,.csv" style="padding: 8px; border: 1px solid #ddd; border-radius: 4px; flex: 1; max-width: 300px;">
+                <button class="btn btn-primary" onclick="uploadMyDataExcel()">上传并导入</button>
+            </div>
+            <div id="my-data-upload-message" style="margin-top: 10px;"></div>
+        </div>
+        
+        <div class="action-card import">
+            <h3>⭐ 综合评分导入</h3>
+            <div class="action-card-content">
+                <label style="font-size: 0.9rem; white-space: nowrap;">日期范围:</label>
+                <input type="date" id="import-score-start-date" style="padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                <span style="color: #666;">至</span>
+                <input type="date" id="import-score-end-date" style="padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                <button class="btn" onclick="importComprehensiveScoreFromAssessment()" style="background-color: #4caf50; color: white; padding: 8px 16px;">批量导入评分</button>
+            </div>
+            <div id="import-score-message" style="margin-top: 10px;"></div>
+        </div>
+    </div>
+    {% endif %}
+    
+    <!-- 第三行：批量操作 -->
+    <div class="action-row">
+        <div class="action-card batch">
+            <h3>⚙️ 批量操作</h3>
+            <div class="action-card-content">
+                <div class="btn-group">
+                    <button class="btn btn-secondary" onclick="selectAllMyDataCurrentPage()">全选当前页</button>
+                    <button class="btn btn-secondary" onclick="clearMyDataSelection()">清除选择</button>
+                    <button class="btn" id="my-data-batch-delete-btn" onclick="batchDeleteMyData()" style="background-color: #e74c3c; color: white; display: none;" disabled>批量删除 (<span id="my-data-selected-count">0</span>)</button>
+                    <button class="btn" onclick="deleteAllMyData()" style="background-color: #c0392b; color: white;">删除全部数据</button>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<div id="my-data-table-container" style="margin-top: 20px;">
+    <table class="data-table" id="my-data-table">
+        <thead>
+            <tr>
+                <th style="width: 40px;">
+                    <input type="checkbox" id="my-data-select-all-checkbox" onchange="toggleMyDataSelectAll()" style="cursor: pointer;">
+                </th>
+                {% if current_user.role == 'admin' %}
+                <th>用户</th>
+                <th>用户ID</th>
+                {% endif %}
+                <th>日期</th>
+                <th>体力活动</th>
+                <th>营养评分</th>
+                <th>睡眠时长</th>
+                <th>压力水平</th>
+                <th>正念</th>
+                <th>水分摄入</th>
+                <th>体重指数</th>
+                <th>酒精</th>
+                <th>吸烟</th>
+                <th>总体健康评分</th>
+                <th>综合评分</th>
+                <th>健康状态</th>
+                <th>操作</th>
+            </tr>
+        </thead>
+        <tbody id="my-data-table-body">
+            <tr><td colspan="{% if current_user.role == 'admin' %}17{% else %}15{% endif %}" style="text-align: center;">加载中...</td></tr>
+        </tbody>
+    </table>
+    <div id="my-data-pagination" style="margin-top: 20px; text-align: center;"></div>
+</div>
+
+<!-- 添加/编辑数据表单模态框 -->
+<div id="my-data-form-modal" style="display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); z-index: 1000;">
+    <div style="position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); background: white; padding: 30px; border-radius: 10px; max-width: 600px; width: 90%; max-height: 90vh; overflow-y: auto;">
+        <h2 id="my-data-form-title">添加健康数据</h2>
+        <form id="my-data-form" onsubmit="saveMyData(event)">
+            <input type="hidden" id="my-data-id" value="">
+            <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-top: 20px;">
+                {% if current_user.role == 'admin' %}
+                <div>
+                    <label>用户 *</label>
+                    <select id="my-data-user-id" required style="width: 100%; padding: 8px; border: 1px solid #ddd; border-radius: 4px;">
+                        <option value="">请选择用户</option>
+                    </select>
+                </div>
+                {% endif %}
+                <div>
+                    <label>日期 *</label>
+                    <input type="date" id="my-data-date" required>
+                </div>
+                <div>
+                    <label>体力活动（分钟）</label>
+                    <input type="number" step="any" min="0" max="120" id="my-data-physical-activity" placeholder="0-120分钟">
+                </div>
+                <div>
+                    <label>营养评分（0-10）</label>
+                    <input type="number" step="any" min="0" max="10" id="my-data-nutrition-score" placeholder="0-10分">
+                </div>
+                <div>
+                    <label>睡眠时长（小时）</label>
+                    <input type="number" step="any" id="my-data-sleep-duration">
+                </div>
+                <div>
+                    <label>压力水平（1-10）</label>
+                    <input type="number" step="any" min="1" max="10" id="my-data-stress-level" placeholder="1-10分，10=非常高">
+                </div>
+                <div>
+                    <label>正念（分钟）</label>
+                    <input type="number" step="any" min="0" max="60" id="my-data-mindfulness" placeholder="0-60分钟">
+                </div>
+                <div>
+                    <label>水分摄入（升）</label>
+                    <input type="number" step="any" id="my-data-water-intake">
+                </div>
+                <div>
+                    <label>BMI</label>
+                    <input type="number" step="any" id="my-data-bmi">
+                </div>
+                <div>
+                    <label>酒精（单位/周）</label>
+                    <input type="number" step="any" min="0" max="20" id="my-data-alcohol" placeholder="0-20单位/周">
+                </div>
+                <div>
+                    <label>吸烟（支/天，0表示不吸烟）</label>
+                    <input type="number" step="any" min="0" id="my-data-smoking">
+                </div>
+                <div>
+                    <label>总体健康评分（0-100）</label>
+                    <input type="number" step="any" min="0" max="100" id="my-data-overall-health-score">
+                </div>
+                <div>
+                    <label>健康状态</label>
+                    <select id="my-data-health-status">
+                        <option value="">请选择</option>
+                        <option value="Poor">差</option>
+                        <option value="Average">一般</option>
+                        <option value="Good">良好</option>
+                    </select>
+                </div>
+            </div>
+            <div style="margin-top: 20px; text-align: right;">
+                <button type="button" class="btn btn-secondary" onclick="closeMyDataForm()">取消</button>
+                <button type="submit" class="btn btn-primary" style="margin-left: 10px;">保存</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<script>
+// 我的数据管理功能
+let currentMyDataPage = 1;
+let myDataSelectedIds = new Set(); // 存储选中的记录ID
+
+function loadMyData(page = 1) {
+    currentMyDataPage = page;
+    const userSelect = document.getElementById('user-select');
+    const userId = userSelect ? userSelect.value : '';
+    const userHealthIdSearch = document.getElementById('user-health-id-search');
+    const userHealthId = userHealthIdSearch ? userHealthIdSearch.value.trim() : '';
+    
+    // 构建URL参数
+    let url = `/analysis/my_data?page=${page}&per_page=20`;
+    if (userId) {
+        url += `&user_id=${userId}`;
+    }
+    if (userHealthId) {
+        url += `&user_health_id=${encodeURIComponent(userHealthId)}`;
+    }
+    
+    fetch(url)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                renderMyDataTable(data.data);
+                renderMyDataPagination(data.total, data.pages, data.page);
+            } else {
+                alert('加载数据失败: ' + data.message);
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('加载数据失败');
+        });
+}
+
+// 加载用户列表（仅管理员）
+function loadUsers() {
+    {% if current_user.role == 'admin' %}
+    fetch('/analysis/my_data/users')
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const userSelect = document.getElementById('user-select');
+                const formUserSelect = document.getElementById('my-data-user-id');
+                
+                // 填充用户选择下拉框
+                if (userSelect) {
+                    userSelect.innerHTML = '<option value="">全部用户</option>';
+                    data.users.forEach(user => {
+                        const option = document.createElement('option');
+                        option.value = user.id;
+                        option.textContent = user.username;
+                        userSelect.appendChild(option);
+                    });
+                }
+                
+                // 填充表单用户选择下拉框
+                if (formUserSelect) {
+                    formUserSelect.innerHTML = '<option value="">请选择用户</option>';
+                    data.users.forEach(user => {
+                        const option = document.createElement('option');
+                        option.value = user.id;
+                        option.textContent = user.username;
+                        formUserSelect.appendChild(option);
+                    });
+                }
+            }
+        })
+        .catch(error => {
+            console.error('加载用户列表失败:', error);
+        });
+    {% endif %}
+}
+
+// 格式化健康状态，添加颜色
+function formatMyDataHealthStatus(status) {
+    if (!status) return '-';
+    
+    const statusMap = {
+        'Good': { text: '良好', class: 'health-status-good' },
+        'Average': { text: '一般', class: 'health-status-average' },
+        'Poor': { text: '较差', class: 'health-status-poor' },
+        '良好': { text: '良好', class: 'health-status-good' },
+        '一般': { text: '一般', class: 'health-status-average' },
+        '较差': { text: '较差', class: 'health-status-poor' }
+    };
+    
+    const statusInfo = statusMap[status] || { text: status, class: '' };
+    return `<span class="${statusInfo.class}">${statusInfo.text}</span>`;
+}
+
+// 获取评分颜色
+function getScoreColor(score) {
+    if (score >= 80) return '#2ecc71';
+    if (score >= 60) return '#3498db';
+    if (score >= 40) return '#f39c12';
+    return '#e74c3c';
+}
+
+function renderMyDataTable(data) {
+    const tbody = document.getElementById('my-data-table-body');
+    const isAdmin = {% if current_user.role == 'admin' %}true{% else %}false{% endif %};
+    const colCount = isAdmin ? 17 : 15;
+    
+    if (!data || data.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="${colCount}" style="text-align: center;">暂无数据</td></tr>`;
+        return;
+    }
+    
+    tbody.innerHTML = data.map(item => {
+        const isChecked = myDataSelectedIds.has(item.id);
+        return `
+        <tr>
+            <td style="text-align: center;">
+                <input type="checkbox" class="my-data-row-checkbox" value="${item.id}" 
+                       ${isChecked ? 'checked' : ''} 
+                       onchange="updateMyDataSelection()"
+                       style="cursor: pointer;">
+            </td>
+            ${isAdmin ? `<td>${item.username || `用户#${item.user_id}`}</td>` : ''}
+            ${isAdmin ? `<td style="font-weight: 600; color: #2196f3;">${item.user_health_id || '-'}</td>` : ''}
+            <td>${item.date || ''}</td>
+            <td>${item.physical_activity !== null && item.physical_activity !== undefined ? Math.round(item.physical_activity) + ' 分钟' : '-'}</td>
+            <td>${item.nutrition_score !== null && item.nutrition_score !== undefined ? (item.nutrition_score / 10).toFixed(1) + ' 分' : '-'}</td>
+            <td>${item.sleep_duration !== null && item.sleep_duration !== undefined ? item.sleep_duration.toFixed(1) + ' 小时' : '-'}</td>
+            <td>${item.stress_level !== null && item.stress_level !== undefined ? ((item.stress_level / 100 * 9) + 1).toFixed(1) + ' 分' : '-'}</td>
+            <td>${item.mindfulness !== null && item.mindfulness !== undefined ? Math.round(item.mindfulness * 0.6) + ' 分钟' : '-'}</td>
+            <td>${item.water_intake !== null && item.water_intake !== undefined ? item.water_intake.toFixed(1) + ' 升' : '-'}</td>
+            <td>${item.bmi !== null && item.bmi !== undefined ? item.bmi.toFixed(1) : '-'}</td>
+            <td>${item.alcohol !== null && item.alcohol !== undefined ? (item.alcohol * 7).toFixed(1) + ' 单位/周' : '-'}</td>
+            <td>${item.smoking !== null && item.smoking !== undefined ? (item.smoking > 0 ? item.smoking + ' 支' : '无') : '-'}</td>
+            <td>${item.overall_health_score !== null && item.overall_health_score !== undefined ? item.overall_health_score.toFixed(1) : '-'}</td>
+            <td>
+                ${item.comprehensive_score !== null && item.comprehensive_score !== undefined ? 
+                    `<span style="font-weight: 600; color: ${getScoreColor(item.comprehensive_score)};">${item.comprehensive_score.toFixed(1)}</span>` : 
+                    '<span style="color: #999; font-style: italic;">未导入</span>'
+                }
+            </td>
+            <td>${formatMyDataHealthStatus(item.health_status)}</td>
+            <td>
+                <button class="btn btn-sm btn-primary" onclick="editMyData(${item.id})">编辑</button>
+                <button class="btn btn-sm btn-danger" onclick="deleteMyData(${item.id})" style="margin-left: 5px;">删除</button>
+            </td>
+        </tr>
+    `;
+    }).join('');
+    
+    updateMyDataSelection();
+}
+
+function renderMyDataPagination(total, pages, current) {
+    const pagination = document.getElementById('my-data-pagination');
+    if (pages <= 1) {
+        pagination.innerHTML = '';
+        return;
+    }
+    
+    let html = '<div style="display: flex; justify-content: center; gap: 5px;">';
+    if (current > 1) {
+        html += `<button class="btn btn-sm" onclick="loadMyData(${current - 1})">上一页</button>`;
+    }
+    for (let i = 1; i <= pages; i++) {
+        if (i === current) {
+            html += `<button class="btn btn-sm btn-primary">${i}</button>`;
+        } else if (i === 1 || i === pages || (i >= current - 2 && i <= current + 2)) {
+            html += `<button class="btn btn-sm" onclick="loadMyData(${i})">${i}</button>`;
+        } else if (i === current - 3 || i === current + 3) {
+            html += `<span>...</span>`;
+        }
+    }
+    if (current < pages) {
+        html += `<button class="btn btn-sm" onclick="loadMyData(${current + 1})">下一页</button>`;
+    }
+    html += '</div>';
+    pagination.innerHTML = html;
+}
+
+function showAddMyDataForm() {
+    document.getElementById('my-data-form-title').textContent = '添加健康数据';
+    document.getElementById('my-data-id').value = '';
+    document.getElementById('my-data-form').reset();
+    // 设置默认日期为今天
+    const today = new Date().toISOString().split('T')[0];
+    document.getElementById('my-data-date').value = today;
+    
+    // 如果是管理员，设置默认用户为当前选择的用户，并启用用户选择
+    {% if current_user.role == 'admin' %}
+    const userSelect = document.getElementById('user-select');
+    const formUserSelect = document.getElementById('my-data-user-id');
+    if (formUserSelect) {
+        formUserSelect.disabled = false; // 添加时允许选择用户
+        if (userSelect && userSelect.value) {
+            formUserSelect.value = userSelect.value;
+        }
+    }
+    {% endif %}
+    
+    document.getElementById('my-data-form-modal').style.display = 'block';
+}
+
+function editMyData(id) {
+    const isAdmin = {% if current_user.role == 'admin' %}true{% else %}false{% endif %};
+    const userSelect = document.getElementById('user-select');
+    const userId = (isAdmin && userSelect && userSelect.value) ? parseInt(userSelect.value) : null;
+    const url = userId ? `/analysis/my_data?page=1&per_page=1000&user_id=${userId}` : `/analysis/my_data?page=1&per_page=1000`;
+    
+    fetch(url)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const item = data.data.find(d => d.id === id);
+                if (item) {
+                    document.getElementById('my-data-form-title').textContent = '编辑健康数据';
+                    document.getElementById('my-data-id').value = item.id;
+                    document.getElementById('my-data-date').value = item.date || '';
+                    // 体力活动：数据库存储就是分钟，直接显示
+                    document.getElementById('my-data-physical-activity').value = item.physical_activity ? Math.round(item.physical_activity) : '';
+                    // 显示时转换：数据库存储0-100，显示为0-10
+                    document.getElementById('my-data-nutrition-score').value = item.nutrition_score ? (item.nutrition_score / 10).toFixed(1) : '';
+                    document.getElementById('my-data-sleep-duration').value = item.sleep_duration || '';
+                    // 显示时转换：数据库存储0-100，显示为1-10
+                    document.getElementById('my-data-stress-level').value = item.stress_level ? ((item.stress_level / 100 * 9) + 1).toFixed(1) : '';
+                    // 显示时转换：数据库存储0-100，显示为0-60分钟
+                    document.getElementById('my-data-mindfulness').value = item.mindfulness ? (item.mindfulness * 0.6).toFixed(0) : '';
+                    document.getElementById('my-data-water-intake').value = item.water_intake || '';
+                    document.getElementById('my-data-bmi').value = item.bmi || '';
+                    // 显示时转换：数据库存储单位/天，显示为单位/周
+                    document.getElementById('my-data-alcohol').value = item.alcohol ? (item.alcohol * 7).toFixed(1) : '';
+                    document.getElementById('my-data-smoking').value = item.smoking || '';
+                    document.getElementById('my-data-overall-health-score').value = item.overall_health_score || '';
+                    document.getElementById('my-data-health-status').value = item.health_status || '';
+                    
+                    {% if current_user.role == 'admin' %}
+                    // 管理员编辑时设置用户ID（不可修改）
+                    const formUserSelect = document.getElementById('my-data-user-id');
+                    if (formUserSelect) {
+                        formUserSelect.value = item.user_id;
+                        formUserSelect.disabled = true; // 编辑时不允许修改用户
+                    }
+                    {% endif %}
+                    
+                    document.getElementById('my-data-form-modal').style.display = 'block';
+                }
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('加载数据失败');
+        });
+}
+
+function closeMyDataForm() {
+    document.getElementById('my-data-form-modal').style.display = 'none';
+}
+
+function saveMyData(event) {
+    event.preventDefault();
+    const id = document.getElementById('my-data-id').value;
+    const isAdmin = {% if current_user.role == 'admin' %}true{% else %}false{% endif %};
+    
+    // 获取表单数据并进行单位转换（输入新单位，转换为数据库存储单位）
+    const nutritionScoreInput = document.getElementById('my-data-nutrition-score').value;
+    const stressLevelInput = document.getElementById('my-data-stress-level').value;
+    const mindfulnessInput = document.getElementById('my-data-mindfulness').value;
+    const alcoholInput = document.getElementById('my-data-alcohol').value;
+    
+    const data = {
+        date: document.getElementById('my-data-date').value,
+        // 体力活动：数据库存储就是分钟，直接存储
+        physical_activity: document.getElementById('my-data-physical-activity').value || null,
+        // 营养评分：用户输入0-10，转换为0-100存储
+        nutrition_score: nutritionScoreInput ? (parseFloat(nutritionScoreInput) * 10) : null,
+        sleep_duration: document.getElementById('my-data-sleep-duration').value || null,
+        // 压力水平：用户输入1-10，转换为0-100存储（映射：1->10, 10->100）
+        stress_level: stressLevelInput ? ((parseFloat(stressLevelInput) - 1) / 9 * 100) : null,
+        // 正念：用户输入0-60分钟，转换为0-100存储
+        mindfulness: mindfulnessInput ? (parseFloat(mindfulnessInput) / 0.6) : null,
+        water_intake: document.getElementById('my-data-water-intake').value || null,
+        bmi: document.getElementById('my-data-bmi').value || null,
+        // 酒精：用户输入单位/周，转换为单位/天存储
+        alcohol: alcoholInput ? (parseFloat(alcoholInput) / 7) : null,
+        smoking: document.getElementById('my-data-smoking').value || null,
+        overall_health_score: document.getElementById('my-data-overall-health-score').value || null,
+        health_status: document.getElementById('my-data-health-status').value || null
+    };
+    
+    // 管理员可以指定用户ID
+    if (isAdmin) {
+        const userIdSelect = document.getElementById('my-data-user-id');
+        if (userIdSelect && userIdSelect.value) {
+            data.user_id = parseInt(userIdSelect.value);
+        }
+    }
+    
+    const url = id ? `/analysis/my_data/update/${id}` : '/analysis/my_data/add';
+    const method = id ? 'PUT' : 'POST';
+    
+    fetch(url, {
+        method: method,
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(data)
+    })
+    .then(response => response.json())
+    .then(result => {
+        if (result.success) {
+            alert('保存成功');
+            closeMyDataForm();
+            loadMyData(currentMyDataPage);
+        } else {
+            alert('保存失败: ' + result.message);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('保存失败');
+    });
+}
+
+function deleteMyData(id) {
+    if (!confirm('确定要删除这条数据吗？')) {
+        return;
+    }
+    
+    fetch(`/analysis/my_data/delete/${id}`, {
+        method: 'DELETE'
+    })
+    .then(response => response.json())
+    .then(result => {
+        if (result.success) {
+            alert('删除成功');
+            myDataSelectedIds.delete(id);
+            loadMyData(currentMyDataPage);
+        } else {
+            alert('删除失败: ' + result.message);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('删除失败');
+    });
+}
+
+// 批量选择和删除功能
+function toggleMyDataSelectAll() {
+    const selectAll = document.getElementById('my-data-select-all-checkbox');
+    const checkboxes = document.querySelectorAll('.my-data-row-checkbox');
+    
+    checkboxes.forEach(checkbox => {
+        checkbox.checked = selectAll.checked;
+        const id = parseInt(checkbox.value);
+        if (selectAll.checked) {
+            myDataSelectedIds.add(id);
+        } else {
+            myDataSelectedIds.delete(id);
+        }
+    });
+    
+    updateMyDataSelection();
+}
+
+function selectAllMyDataCurrentPage() {
+    const checkboxes = document.querySelectorAll('.my-data-row-checkbox');
+    checkboxes.forEach(checkbox => {
+        checkbox.checked = true;
+        myDataSelectedIds.add(parseInt(checkbox.value));
+    });
+    const selectAllCheckbox = document.getElementById('my-data-select-all-checkbox');
+    if (selectAllCheckbox) {
+        selectAllCheckbox.checked = true;
+    }
+    updateMyDataSelection();
+}
+
+function clearMyDataSelection() {
+    myDataSelectedIds.clear();
+    const checkboxes = document.querySelectorAll('.my-data-row-checkbox');
+    checkboxes.forEach(checkbox => {
+        checkbox.checked = false;
+    });
+    const selectAllCheckbox = document.getElementById('my-data-select-all-checkbox');
+    if (selectAllCheckbox) {
+        selectAllCheckbox.checked = false;
+    }
+    updateMyDataSelection();
+}
+
+function updateMyDataSelection() {
+    const selectedCount = myDataSelectedIds.size;
+    const batchDeleteBtn = document.getElementById('my-data-batch-delete-btn');
+    const selectedCountSpan = document.getElementById('my-data-selected-count');
+    
+    if (selectedCountSpan) {
+        selectedCountSpan.textContent = selectedCount;
+    }
+    
+    if (batchDeleteBtn) {
+        if (selectedCount > 0) {
+            batchDeleteBtn.style.display = 'inline-block';
+            batchDeleteBtn.disabled = false;
+        } else {
+            batchDeleteBtn.style.display = 'none';
+            batchDeleteBtn.disabled = true;
+        }
+    }
+    
+    // 更新全选复选框状态
+    const checkboxes = document.querySelectorAll('.my-data-row-checkbox');
+    const allChecked = checkboxes.length > 0 && Array.from(checkboxes).every(cb => cb.checked);
+    const selectAllCheckbox = document.getElementById('my-data-select-all-checkbox');
+    if (selectAllCheckbox) {
+        selectAllCheckbox.checked = allChecked;
+    }
+}
+
+function batchDeleteMyData() {
+    const ids = Array.from(myDataSelectedIds);
+    if (ids.length === 0) {
+        alert('请至少选择一条记录');
+        return;
+    }
+    
+    if (!confirm(`确定要删除选中的 ${ids.length} 条数据吗？此操作不可恢复！`)) {
+        return;
+    }
+    
+    fetch('/analysis/my_data/batch_delete', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify({ids: ids})
+    })
+    .then(response => response.json())
+    .then(result => {
+        if (result.success) {
+            alert(result.message);
+            myDataSelectedIds.clear();
+            loadMyData(currentMyDataPage);
+        } else {
+            alert('批量删除失败: ' + result.message);
+        }
+    })
+    .catch(error => {
+        console.error('Error:', error);
+        alert('批量删除失败');
+    });
+}
+
+// Excel上传功能
+function uploadMyDataExcel() {
+    const fileInput = document.getElementById('my-data-file-input');
+    const file = fileInput.files[0];
+    
+    if (!file) {
+        alert('请选择文件');
+        return;
+    }
+    
+    const isAdmin = {% if current_user.role == 'admin' %}true{% else %}false{% endif %};
+    const userSelect = document.getElementById('user-select');
+    const userId = (isAdmin && userSelect && userSelect.value) ? parseInt(userSelect.value) : null;
+    
+    const formData = new FormData();
+    formData.append('file', file);
+    if (userId) {
+        formData.append('user_id', userId);
+    }
+    
+    const messageDiv = document.getElementById('my-data-upload-message');
+    messageDiv.innerHTML = '<span style="color: #3498db;">正在上传...</span>';
+    
+    fetch('/analysis/my_data/upload', {
+        method: 'POST',
+        body: formData
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.success) {
+            messageDiv.innerHTML = `<span style="color: green;">${data.message}</span>`;
+            fileInput.value = '';
+            loadMyData(currentMyDataPage);
+            setTimeout(() => {
+                messageDiv.innerHTML = '';
+            }, 5000);
+        } else {
+            messageDiv.innerHTML = `<span style="color: red;">${data.message}</span>`;
+        }
+    })
+    .catch(error => {
+        console.error('Upload error:', error);
+        messageDiv.innerHTML = `<span style="color: red;">上传失败: ${error.message}</span>`;
+    });
+}
+
+// 删除全部数据功能
+function deleteAllMyData() {
+    const isAdmin = {% if current_user.role == 'admin' %}true{% else %}false{% endif %};
+    const userSelect = document.getElementById('user-select');
+    const userId = (isAdmin && userSelect && userSelect.value) ? parseInt(userSelect.value) : null;
+    
+    // 先获取总记录数
+    const url = userId ? `/analysis/my_data?page=1&per_page=1&user_id=${userId}` : '/analysis/my_data?page=1&per_page=1';
+    fetch(url)
+        .then(response => response.json())
+        .then(data => {
+            if (data.success) {
+                const totalRecords = data.total || 0;
+                
+                if (totalRecords === 0) {
+                    alert('没有可删除的数据');
+                    return;
+                }
+                
+                // 双重确认，防止误操作
+                const userText = isAdmin && userId ? `所选用户的` : '您的';
+                const confirmMessage = `警告：您即将删除${userText}全部 ${totalRecords} 条健康数据！\n\n此操作不可恢复，请谨慎操作！\n\n确定要继续吗？`;
+                
+                if (!confirm(confirmMessage)) {
+                    return;
+                }
+                
+                // 第二次确认
+                if (!confirm('请再次确认：您真的要删除全部数据吗？')) {
+                    return;
+                }
+                
+                // 执行删除
+                const deleteData = userId ? {user_id: userId} : {};
+                fetch('/analysis/my_data/delete_all', {
+                    method: 'POST',
+                    headers: {'Content-Type': 'application/json'},
+                    body: JSON.stringify(deleteData)
+                })
+                .then(response => response.json())
+                .then(result => {
+                    if (result.success) {
+                        alert(result.message);
+                        myDataSelectedIds.clear();
+                        loadMyData(1); // 重新加载第一页
+                    } else {
+                        alert('删除失败: ' + result.message);
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    alert('删除失败');
+                });
+            } else {
+                alert('获取数据失败，无法执行删除操作');
+            }
+        })
+        .catch(error => {
+            console.error('Error:', error);
+            alert('获取数据失败');
+        });
+}
+
+// 从智能健康评估批量导入综合评分
+async function importComprehensiveScoreFromAssessment() {
+    const startDate = document.getElementById('import-score-start-date').value;
+    const endDate = document.getElementById('import-score-end-date').value;
+    const messageDiv = document.getElementById('import-score-message');
+    
+    if (!startDate || !endDate) {
+        messageDiv.innerHTML = '<span style="color: red;">请选择开始日期和结束日期</span>';
+        return;
+    }
+    
+    if (new Date(startDate) > new Date(endDate)) {
+        messageDiv.innerHTML = '<span style="color: red;">开始日期不能晚于结束日期</span>';
+        return;
+    }
+    
+    messageDiv.innerHTML = '<span style="color: #3498db;">正在批量评估并导入综合评分，请稍候...</span>';
+    
+    try {
+        // 调用批量评估API
+        const response = await fetch('/analysis/batch_assess', {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({
+                start_date: startDate,
+                end_date: endDate
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            messageDiv.innerHTML = `<span style="color: green;">✅ 成功导入 ${result.total} 条记录的综合评分，平均评分 ${result.avg_score} 分</span>`;
+            // 重新加载数据
+            setTimeout(() => {
+                loadMyData(1);
+            }, 500);
+        } else {
+            messageDiv.innerHTML = `<span style="color: red;">导入失败: ${result.message}</span>`;
+        }
+    } catch (error) {
+        messageDiv.innerHTML = `<span style="color: red;">导入出错: ${error.message}</span>`;
+        console.error('导入综合评分出错:', error);
+    }
+}
+
+// 清除用户ID搜索
+function clearUserHealthIdSearch() {
+    const userHealthIdSearch = document.getElementById('user-health-id-search');
+    if (userHealthIdSearch) {
+        userHealthIdSearch.value = '';
+        loadMyData(1);
+    }
+}
+
+// 页面加载时自动加载数据
+document.addEventListener('DOMContentLoaded', function() {
+    loadUsers();
+    loadMyData(1);
+});
+</script>
+{% endblock %}
+

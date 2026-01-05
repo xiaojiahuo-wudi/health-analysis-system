@@ -7,13 +7,15 @@ import random
 data = []
 start_date = datetime(2024, 1, 1)
 
-# 生成30天的示例数据
-for i in range(30):
+# 生成600天的示例数据（超过500条）
+for i in range(600):
     date = start_date + timedelta(days=i)
     
     # 生成符合逻辑的健康数据
-    # 根据健康状态生成相关数据
-    if i < 10:
+    # 根据日期周期生成不同健康状态的数据（更真实的分布）
+    day_in_cycle = i % 30  # 30天一个周期
+    
+    if day_in_cycle < 5:  # 月初：Poor状态
         health_status = 'Poor'
         sleep_duration = random.uniform(5, 6.5)
         sleep_quality = random.uniform(40, 60)
@@ -21,7 +23,7 @@ for i in range(30):
         steps = random.randint(3000, 5000)
         nutrition_score = random.uniform(40, 60)
         stress_level = random.uniform(60, 80)
-    elif i < 20:
+    elif day_in_cycle < 15:  # 月中：Average状态
         health_status = 'Average'
         sleep_duration = random.uniform(6.5, 7.5)
         sleep_quality = random.uniform(60, 75)
@@ -29,7 +31,7 @@ for i in range(30):
         steps = random.randint(5000, 8000)
         nutrition_score = random.uniform(60, 75)
         stress_level = random.uniform(40, 60)
-    else:
+    else:  # 月末：Good状态
         health_status = 'Good'
         sleep_duration = random.uniform(7.5, 9)
         sleep_quality = random.uniform(75, 90)

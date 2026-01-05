@@ -1,0 +1,1621 @@
+{% extends "base.html" %}
+
+{% block title %}可视化大屏 - 健康分析系统{% endblock %}
+
+{% block page_title %}可视化大屏{% endblock %}
+
+{% block breadcrumb %}
+<span>主页</span> / <span>可视化大屏</span>
+{% endblock %}
+
+{% block extra_head %}
+<style>
+    /* 大屏基础样式 */
+    body.bigscreen-page {
+        background: #0a1929;
+        margin: 0;
+        padding: 0;
+        overflow-y: auto;
+        overflow-x: hidden;
+        color: #fff;
+    }
+    
+    body.bigscreen-page .app-layout .sidebar,
+    body.bigscreen-page .app-layout .main-content .top-header,
+    body.bigscreen-page .app-layout .main-content .breadcrumb {
+        display: none !important;
+    }
+    
+    body.bigscreen-page .app-layout .main-content {
+        margin-left: 0 !important;
+        width: 100% !important;
+        padding: 0 !important;
+    }
+    
+    body.bigscreen-page .page-content {
+        padding: 0 !important;
+        margin: 0 !important;
+        width: 100vw !important;
+        min-height: 100vh !important;
+        overflow: visible !important;
+    }
+    
+    /* 全屏按钮 */
+    .fullscreen-exit-btn {
+        position: fixed;
+        top: 18px;
+        right: 18px;
+        z-index: 10000;
+        background: rgba(255, 255, 255, 0.1);
+        border: 2px solid rgba(255, 255, 255, 0.3);
+        border-radius: 10px;
+        padding: 8px 16px;
+        font-size: 13px;
+        font-weight: 600;
+        color: #fff;
+        cursor: pointer;
+        backdrop-filter: blur(10px);
+        transition: all 0.3s ease;
+    }
+    
+    .fullscreen-exit-btn:hover {
+        background: rgba(255, 255, 255, 0.2);
+        border-color: rgba(255, 255, 255, 0.5);
+    }
+    
+    /* 大屏容器 */
+    .bigscreen-container {
+        width: 100%;
+        min-height: 100vh;
+        padding: 15px;
+        box-sizing: border-box;
+        background: linear-gradient(135deg, #0a1929 0%, #1a2f4a 100%);
+        display: flex;
+        flex-direction: column;
+        overflow: visible;
+        gap: 15px;
+    }
+    
+    /* 顶部核心指标区 */
+    .header-section {
+        background: rgba(255, 255, 255, 0.05);
+        border-radius: 16px;
+        padding: 15px;
+        backdrop-filter: blur(10px);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        flex-shrink: 0;
+    }
+    
+    .header-section h1 {
+        text-align: center;
+        font-size: 1.5rem;
+        color: #fff;
+        margin: 0 0 10px 0;
+        font-weight: 700;
+        letter-spacing: 1px;
+        text-shadow: 0 2px 10px rgba(0, 0, 0, 0.3);
+    }
+    
+    .data-source-info {
+        text-align: center;
+        font-size: 0.8rem;
+        color: rgba(255, 255, 255, 0.7);
+        margin-bottom: 12px;
+        font-weight: 500;
+    }
+    
+    .core-metrics-grid {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 12px;
+    }
+    
+    .core-metric-card {
+        background: linear-gradient(135deg, rgba(52, 152, 219, 0.15) 0%, rgba(41, 128, 185, 0.1) 100%);
+        padding: 15px 12px;
+        border-radius: 12px;
+        color: #fff;
+        text-align: center;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        align-items: center;
+        transition: all 0.3s ease;
+        backdrop-filter: blur(5px);
+    }
+    
+    .core-metric-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 6px 20px rgba(52, 152, 219, 0.4);
+        border-color: rgba(52, 152, 219, 0.5);
+    }
+    
+    .core-metric-card .icon {
+        font-size: 1.8rem;
+        margin-bottom: 8px;
+        filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+    }
+    
+    .core-metric-card .label {
+        font-size: 0.85rem;
+        color: #fff;
+        margin-bottom: 4px;
+        font-weight: 700;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    }
+    
+    .core-metric-card .subtitle {
+        font-size: 0.65rem;
+        color: rgba(255, 255, 255, 0.7);
+        margin-bottom: 6px;
+        font-weight: 500;
+    }
+    
+    .core-metric-card .value {
+        font-size: 1.6rem;
+        font-weight: 700;
+        color: #fff;
+        letter-spacing: 0.5px;
+        text-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+    }
+    
+    /* 主内容区 - 四列布局（2x2） */
+    .main-content-section {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        grid-template-rows: auto auto;
+        gap: 15px;
+        flex: 1;
+        min-height: 0;
+        overflow: visible;
+    }
+    
+    /* 下方面板（适中大小，比上方稍小但足够显示） */
+    .panel.bottom-panel {
+        min-height: 320px;
+        max-height: 400px;
+    }
+    
+    .panel.bottom-panel .chart-container {
+        min-height: 280px;
+        max-height: 100%;
+    }
+    
+    .panel.bottom-panel .chart-container > div {
+        height: 100% !important;
+        min-height: 0 !important;
+        max-height: 100% !important;
+    }
+    
+    /* 人群健康核心概览网格 */
+    .overview-grid {
+        display: grid;
+        grid-template-columns: repeat(2, 1fr);
+        gap: 12px;
+        margin-top: 10px;
+    }
+    
+    .overview-card {
+        background: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, rgba(255, 255, 255, 0.05) 100%);
+        padding: 15px;
+        border-radius: 12px;
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        text-align: center;
+        transition: all 0.3s ease;
+        backdrop-filter: blur(5px);
+    }
+    
+    .overview-card:hover {
+        transform: translateY(-3px);
+        box-shadow: 0 6px 20px rgba(0, 0, 0, 0.3);
+        border-color: rgba(255, 255, 255, 0.4);
+    }
+    
+    .overview-card.orange {
+        background: linear-gradient(135deg, rgba(255, 152, 0, 0.2) 0%, rgba(255, 152, 0, 0.1) 100%);
+        border-color: rgba(255, 152, 0, 0.3);
+    }
+    
+    .overview-card.green {
+        background: linear-gradient(135deg, rgba(76, 175, 80, 0.2) 0%, rgba(76, 175, 80, 0.1) 100%);
+        border-color: rgba(76, 175, 80, 0.3);
+    }
+    
+    .overview-card.red {
+        background: linear-gradient(135deg, rgba(244, 67, 54, 0.2) 0%, rgba(244, 67, 54, 0.1) 100%);
+        border-color: rgba(244, 67, 54, 0.3);
+    }
+    
+    .overview-card.blue {
+        background: linear-gradient(135deg, rgba(33, 150, 243, 0.2) 0%, rgba(33, 150, 243, 0.1) 100%);
+        border-color: rgba(33, 150, 243, 0.3);
+    }
+    
+    .overview-card .icon {
+        font-size: 2rem;
+        margin-bottom: 8px;
+        filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+    }
+    
+    .overview-card .title {
+        font-size: 0.85rem;
+        color: rgba(255, 255, 255, 0.9);
+        margin-bottom: 8px;
+        font-weight: 600;
+    }
+    
+    .overview-card .value {
+        font-size: 1.6rem;
+        font-weight: 700;
+        color: #fff;
+        text-shadow: 0 2px 5px rgba(0, 0, 0, 0.3);
+        margin-bottom: 6px;
+    }
+    
+    .overview-card .standard {
+        font-size: 0.7rem;
+        color: rgba(255, 255, 255, 0.75);
+        margin-top: 4px;
+        padding-top: 6px;
+        border-top: 1px solid rgba(255, 255, 255, 0.2);
+        font-weight: 400;
+        line-height: 1.3;
+    }
+    
+    /* 面板样式 */
+    .panel {
+        background: rgba(255, 255, 255, 0.05);
+        border-radius: 16px;
+        padding: 15px;
+        box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2);
+        border: 1px solid rgba(255, 255, 255, 0.1);
+        display: flex;
+        flex-direction: column;
+        overflow: visible;
+        min-height: 350px;
+        backdrop-filter: blur(10px);
+    }
+    
+    .panel h2 {
+        font-size: 1.1rem;
+        color: #fff;
+        margin: 0 0 8px 0;
+        font-weight: 700;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        text-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
+    }
+    
+    .panel .subtitle {
+        font-size: 0.75rem;
+        color: rgba(255, 255, 255, 0.7);
+        margin-bottom: 10px;
+        font-weight: 500;
+    }
+    
+    .panel .chart-container {
+        flex: 1;
+        min-height: 300px;
+        height: 100%;
+        max-height: 100%;
+        width: 100%;
+        background: rgba(0, 0, 0, 0.2);
+        border-radius: 12px;
+        padding: 10px;
+        box-sizing: border-box;
+        overflow: hidden;
+        position: relative;
+    }
+    
+    .panel .chart-container > div {
+        width: 100% !important;
+        height: 100% !important;
+        min-height: 0 !important;
+        max-height: 100% !important;
+    }
+    
+    /* 加载和错误状态 */
+    #loading-indicator,
+    #error-message,
+    #no-data-message {
+        text-align: center;
+        padding: 50px;
+        color: rgba(255, 255, 255, 0.7);
+        display: none;
+    }
+    
+    #error-message {
+        color: #e74c3c;
+    }
+    
+    /* 顶部控制栏样式 */
+    .bigscreen-controls {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        z-index: 9999;
+        background: rgba(10, 25, 41, 0.95);
+        backdrop-filter: blur(10px);
+        border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        padding: 12px 20px;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        flex-wrap: wrap;
+        gap: 15px;
+    }
+    
+    .bigscreen-controls .fullscreen-exit-btn {
+        position: static;
+        margin: 0;
+    }
+    
+    .control-group {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+    }
+    
+    .control-group label {
+        color: rgba(255, 255, 255, 0.8);
+        font-size: 13px;
+        margin-right: 5px;
+    }
+    
+    .date-filter {
+        background: rgba(255, 255, 255, 0.1);
+        border: 1px solid rgba(255, 255, 255, 0.2);
+        border-radius: 6px;
+        padding: 6px 10px;
+        color: #fff;
+        font-size: 13px;
+        width: 140px;
+    }
+    
+    .date-filter::-webkit-calendar-picker-indicator {
+        filter: invert(1);
+        cursor: pointer;
+    }
+    
+    .control-btn {
+        background: rgba(52, 152, 219, 0.3);
+        border: 1px solid rgba(52, 152, 219, 0.5);
+        border-radius: 6px;
+        padding: 6px 14px;
+        font-size: 13px;
+        color: #fff;
+        cursor: pointer;
+        transition: all 0.3s ease;
+        white-space: nowrap;
+    }
+    
+    .control-btn:hover {
+        background: rgba(52, 152, 219, 0.5);
+        border-color: rgba(52, 152, 219, 0.7);
+        transform: translateY(-1px);
+    }
+    
+    .control-btn.active {
+        background: rgba(46, 204, 113, 0.3);
+        border-color: rgba(46, 204, 113, 0.5);
+    }
+    
+    /* 预警提示样式 */
+    .alert-badge {
+        position: absolute;
+        top: 10px;
+        right: 10px;
+        background: #e74c3c;
+        color: #fff;
+        padding: 4px 8px;
+        border-radius: 12px;
+        font-size: 11px;
+        font-weight: bold;
+        animation: pulse 2s infinite;
+    }
+    
+    @keyframes pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.7; }
+    }
+    
+    /* 调整容器位置，为控制栏留出空间 */
+    .bigscreen-container {
+        margin-top: 60px;
+        min-height: calc(100vh - 60px);
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- 顶部控制栏 -->
+<div class="bigscreen-controls">
+    <button class="fullscreen-exit-btn" id="exit-fullscreen-btn" onclick="exitFullscreen()" title="按ESC键或点击此处退出全屏">
+        ⛶ 退出全屏 (ESC)
+    </button>
+    <div class="control-group">
+        <label>时间范围:</label>
+        <input type="date" id="start-date-filter" class="date-filter">
+                <span>至</span>
+        <input type="date" id="end-date-filter" class="date-filter">
+        <button class="control-btn" onclick="applyDateFilter()">应用筛选</button>
+        <button class="control-btn" onclick="resetDateFilter()">重置</button>
+            </div>
+    <div class="control-group">
+        <button class="control-btn" id="auto-refresh-btn" onclick="toggleAutoRefresh()" title="自动刷新">
+            🔄 <span id="refresh-status">自动刷新: 关闭</span>
+        </button>
+        <button class="control-btn" onclick="exportData()" title="导出数据">
+            📥 导出数据
+        </button>
+        <button class="control-btn" onclick="refreshData()" title="手动刷新">
+            🔃 刷新
+        </button>
+        </div>
+    </div>
+    
+<div class="bigscreen-container" id="bigscreen-container">
+    <!-- 顶部核心指标区 -->
+    <div class="header-section">
+        <h1>核心指标概览</h1>
+        <div class="data-source-info" id="data-source-info">加载中...</div>
+        <div class="core-metrics-grid" id="core-metrics-grid"></div>
+    </div>
+    
+    <!-- 主内容区 - 四列布局（2x2） -->
+    <div class="main-content-section">
+        <!-- 第一行：人群健康核心概览 -->
+        <div class="panel" style="grid-column: 1 / 3;">
+            <h2>👥 人群健康核心概览</h2>
+            <div class="subtitle">整体健康数据统计</div>
+            <div id="population-overview-grid" class="overview-grid"></div>
+    </div>
+    
+        <!-- 第一行：指标相性关联分析 -->
+        <div class="panel" style="grid-column: 3 / 5;">
+            <h2>🔗 指标相性关联分析</h2>
+            <div class="subtitle">健康指标关联性分析</div>
+            <div id="correlation-donut-chart" class="chart-container"></div>
+    </div>
+    
+        <!-- 第二行：单指标趋势分析 -->
+        <div class="panel bottom-panel" style="grid-column: 1 / 3;">
+            <h2>📈 单指标趋势分析</h2>
+            <div class="subtitle">核心健康指标时间趋势</div>
+            <div id="single-indicator-chart" class="chart-container"></div>
+    </div>
+    
+        <!-- 第二行：多指标关联分析热力图 -->
+        <div class="panel bottom-panel" style="grid-column: 3 / 5;">
+            <h2>🌡️ 多指标关联分析</h2>
+            <div class="subtitle">指标间相关系数热力图</div>
+            <div id="correlation-heatmap" class="chart-container"></div>
+            </div>
+        </div>
+        
+<div id="loading-indicator" style="display: none;">加载中...</div>
+<div id="error-message" style="display: none;"></div>
+<div id="no-data-message" style="display: none;">暂无数据</div>
+
+<script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+<script>
+    console.log('=== 大屏初始化开始 ===');
+    let charts = {};
+    let isFullscreen = false;
+    let autoRefreshInterval = null;
+    let autoRefreshEnabled = false;
+    let currentData = null;
+    let dateFilter = {
+        start_date: null,
+        end_date: null
+    };
+    
+    // 添加大屏页面类
+    document.body.classList.add('bigscreen-page');
+    
+    // 初始化日期筛选器（默认最近30天）
+    function initDateFilters() {
+        const endDate = new Date();
+        const startDate = new Date();
+        startDate.setDate(startDate.getDate() - 30);
+        
+        document.getElementById('start-date-filter').value = formatDateForInput(startDate);
+        document.getElementById('end-date-filter').value = formatDateForInput(endDate);
+        
+        dateFilter.start_date = formatDateForInput(startDate);
+        dateFilter.end_date = formatDateForInput(endDate);
+    }
+    
+    function formatDateForInput(date) {
+        const year = date.getFullYear();
+        const month = String(date.getMonth() + 1).padStart(2, '0');
+        const day = String(date.getDate()).padStart(2, '0');
+        return `${year}-${month}-${day}`;
+    }
+    
+    // 应用日期筛选
+    function applyDateFilter() {
+        const startDate = document.getElementById('start-date-filter').value;
+        const endDate = document.getElementById('end-date-filter').value;
+        
+        if (startDate && endDate && new Date(startDate) > new Date(endDate)) {
+            alert('开始日期不能晚于结束日期！');
+            return;
+        }
+        
+        dateFilter.start_date = startDate;
+        dateFilter.end_date = endDate;
+        
+        refreshData();
+    }
+    
+    // 重置日期筛选
+    function resetDateFilter() {
+        initDateFilters();
+        refreshData();
+    }
+    
+    // 切换自动刷新
+    function toggleAutoRefresh() {
+        autoRefreshEnabled = !autoRefreshEnabled;
+        const btn = document.getElementById('auto-refresh-btn');
+        const status = document.getElementById('refresh-status');
+        
+        if (autoRefreshEnabled) {
+            status.textContent = '自动刷新: 开启 (30秒)';
+            btn.classList.add('active');
+            autoRefreshInterval = setInterval(() => {
+                refreshData(true); // true表示静默刷新
+            }, 30000); // 每30秒刷新一次
+        } else {
+            status.textContent = '自动刷新: 关闭';
+            btn.classList.remove('active');
+            if (autoRefreshInterval) {
+                clearInterval(autoRefreshInterval);
+                autoRefreshInterval = null;
+            }
+        }
+    }
+    
+    // 手动刷新数据
+    function refreshData(silent = false) {
+        if (!silent) {
+            document.getElementById('loading-indicator').style.display = 'block';
+        }
+        loadBigScreenData();
+    }
+    
+    // 导出数据
+    function exportData() {
+        if (!currentData) {
+            alert('暂无数据可导出！');
+            return;
+            }
+
+            try {
+            // 准备导出数据
+            const exportData = {
+                export_time: new Date().toLocaleString('zh-CN'),
+                date_range: {
+                    start: dateFilter.start_date || '全部',
+                    end: dateFilter.end_date || '全部'
+                },
+                core_metrics: currentData.overall_stats || {},
+                health_status_distribution: currentData.health_status_distribution || {},
+                total_records: currentData.total_records || 0,
+                total_users: currentData.total_users || 0
+            };
+            
+            // 转换为JSON字符串
+            const jsonStr = JSON.stringify(exportData, null, 2);
+            
+            // 创建下载链接
+            const blob = new Blob([jsonStr], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = `健康数据_${new Date().toISOString().split('T')[0]}.json`;
+            document.body.appendChild(a);
+            a.click();
+            // 延迟移除，确保下载已开始
+            setTimeout(() => {
+                if (a.parentNode) {
+                    document.body.removeChild(a);
+                }
+            }, 100);
+            URL.revokeObjectURL(url);
+            
+            alert('数据导出成功！');
+        } catch (error) {
+            console.error('导出失败:', error);
+            alert('导出失败: ' + error.message);
+        }
+    }
+    
+    // 检查异常指标并显示预警
+    function checkAlerts(data) {
+        const stats = data.overall_stats || {};
+        const alerts = [];
+        
+        // 检查健康评分
+        if (stats.overall_health_score && stats.overall_health_score.mean < 60) {
+            alerts.push({
+                type: 'warning',
+                message: `整体健康评分偏低: ${stats.overall_health_score.mean.toFixed(1)}分`
+            });
+        }
+        
+        // 检查睡眠时长
+        if (stats.sleep_duration && stats.sleep_duration.mean < 6) {
+            alerts.push({
+                type: 'warning',
+                message: `平均睡眠时长不足: ${stats.sleep_duration.mean.toFixed(1)}小时`
+            });
+        }
+        
+        // 检查BMI
+        if (stats.bmi) {
+            const bmi = stats.bmi.mean;
+            if (bmi < 18.5 || bmi > 25) {
+                alerts.push({
+                    type: 'warning',
+                    message: `BMI值异常: ${bmi.toFixed(1)} (正常范围: 18.5-25)`
+                });
+            }
+        }
+        
+        // 检查异常指标数
+        const abnormalCount = calculateAbnormalCount(data);
+        if (abnormalCount > 3) {
+            alerts.push({
+                type: 'danger',
+                message: `异常指标数较多: ${abnormalCount}项，请关注！`
+            });
+        }
+        
+        // 显示预警
+        displayAlerts(alerts);
+    }
+    
+    function displayAlerts(alerts) {
+        // 移除旧的预警
+        const oldAlerts = document.querySelectorAll('.alert-badge');
+        oldAlerts.forEach(alert => alert.remove());
+        
+        if (alerts.length === 0) return;
+        
+        // 在核心指标区域显示预警
+        const headerSection = document.querySelector('.header-section');
+        if (headerSection) {
+            alerts.forEach((alert, index) => {
+                const badge = document.createElement('div');
+                badge.className = 'alert-badge';
+                badge.style.top = `${20 + index * 30}px`;
+                badge.textContent = alert.message;
+                badge.style.background = alert.type === 'danger' ? '#e74c3c' : '#f39c12';
+                headerSection.style.position = 'relative';
+                headerSection.appendChild(badge);
+            });
+        }
+    }
+    
+    function calculateAbnormalCount(data) {
+        const stats = data.overall_stats || {};
+        let count = 0;
+        
+        // 检查各项指标是否异常
+        if (stats.overall_health_score && stats.overall_health_score.mean < 60) count++;
+        if (stats.sleep_duration && stats.sleep_duration.mean < 6) count++;
+        if (stats.physical_activity && stats.physical_activity.mean < 30) count++;
+        if (stats.bmi) {
+            const bmi = stats.bmi.mean;
+            if (bmi < 18.5 || bmi > 25) count++;
+        }
+        if (stats.heart_rate) {
+            const hr = stats.heart_rate.mean;
+            if (hr < 60 || hr > 100) count++;
+        }
+        
+        return count;
+    }
+    
+    // 全屏功能
+    function enterFullscreen() {
+        const container = document.getElementById('bigscreen-container');
+        if (!container) return;
+        
+        document.body.classList.add('bigscreen-fullscreen');
+        isFullscreen = true;
+        
+        if (container.requestFullscreen) {
+            container.requestFullscreen().catch(err => {
+                console.log('全屏请求失败:', err);
+            });
+        } else if (container.webkitRequestFullscreen) {
+            container.webkitRequestFullscreen();
+        } else if (container.mozRequestFullScreen) {
+            container.mozRequestFullScreen();
+        } else if (container.msRequestFullscreen) {
+            container.msRequestFullscreen();
+        }
+    }
+    
+    let isExiting = false;
+    
+    function exitFullscreen() {
+        if (isExiting) return;
+        isExiting = true;
+        
+        if (document.exitFullscreen) {
+            document.exitFullscreen().catch(err => {
+                console.log('退出全屏失败:', err);
+                isExiting = false;
+            });
+        } else if (document.webkitExitFullscreen) {
+            document.webkitExitFullscreen();
+        } else if (document.mozCancelFullScreen) {
+            document.mozCancelFullScreen();
+        } else if (document.msExitFullscreen) {
+            document.msExitFullscreen();
+        }
+        
+        isFullscreen = false;
+        document.body.classList.remove('bigscreen-fullscreen');
+        
+        setTimeout(() => {
+            if (!checkFullscreen()) {
+                // 退出全屏后跳转到主页，而不是返回上一页
+                window.location.href = '/';
+            }
+            isExiting = false;
+        }, 200);
+    }
+    
+    function checkFullscreen() {
+        return !!(document.fullscreenElement || 
+                 document.webkitFullscreenElement || 
+                 document.mozFullScreenElement || 
+                 document.msFullscreenElement);
+    }
+    
+    function updateFullscreenState() {
+        const wasFullscreen = isFullscreen;
+        isFullscreen = checkFullscreen();
+        
+        if (isFullscreen) {
+            document.body.classList.add('bigscreen-fullscreen');
+        } else {
+            document.body.classList.remove('bigscreen-fullscreen');
+            if (wasFullscreen && !isFullscreen && !isExiting) {
+                setTimeout(() => {
+                    if (!checkFullscreen()) {
+                        // 退出全屏后跳转到主页，而不是返回上一页
+                        window.location.href = '/';
+                    }
+                }, 200);
+            }
+        }
+    }
+    
+    ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange', 'MSFullscreenChange'].forEach(event => {
+        document.addEventListener(event, updateFullscreenState);
+    });
+    
+    document.addEventListener('keydown', function(event) {
+        if (event.key === 'Escape' || event.keyCode === 27) {
+            const isInFullscreen = checkFullscreen() || isFullscreen || document.body.classList.contains('bigscreen-fullscreen');
+            if (isInFullscreen) {
+                event.preventDefault();
+                event.stopPropagation();
+                exitFullscreen();
+            }
+        }
+    });
+    
+    window.addEventListener('load', function() {
+        // 初始化日期筛选器
+        initDateFilters();
+        
+        // 加载数据
+        loadBigScreenData();
+        
+        // 延迟进入全屏
+        setTimeout(enterFullscreen, 100);
+    });
+    
+    // 页面卸载时清理定时器和图表
+    window.addEventListener('beforeunload', function() {
+        if (autoRefreshInterval) {
+            clearInterval(autoRefreshInterval);
+        }
+        // 清理所有图表实例
+        Object.keys(charts).forEach(key => {
+            if (charts[key]) {
+                try {
+                    charts[key].dispose();
+            } catch (e) {
+                    console.warn(`清理图表 ${key} 时出错:`, e);
+                }
+            }
+        });
+        charts = {};
+    });
+    
+    // 加载大屏数据
+    async function loadBigScreenData() {
+        console.log('开始加载大屏数据...');
+        
+        try {
+            // 构建请求URL，包含日期筛选参数
+            let url = '/api/bigscreen/overall';
+            const params = [];
+            if (dateFilter.start_date) {
+                params.push(`start_date=${dateFilter.start_date}`);
+            }
+            if (dateFilter.end_date) {
+                params.push(`end_date=${dateFilter.end_date}`);
+            }
+            if (params.length > 0) {
+                url += '?' + params.join('&');
+            }
+            
+            const response = await fetch(url);
+            
+            if (!response.ok) {
+                throw new Error(`服务器错误 (${response.status})`);
+            }
+            
+            const result = await response.json();
+            console.log('收到响应:', result);
+
+            if (!result.success) {
+                throw new Error(result.message || '请求失败');
+            }
+
+            if (!result.has_data) {
+                console.warn('没有数据');
+                document.getElementById('no-data-message').style.display = 'block';
+                renderCoreMetrics({ overall_stats: {}, total_records: 0, total_users: 0 });
+            return;
+        }
+        
+            const data = result.data;
+            console.log('数据内容:', data);
+
+            document.getElementById('loading-indicator').style.display = 'none';
+            document.getElementById('error-message').style.display = 'none';
+            document.getElementById('no-data-message').style.display = 'none';
+
+            // 保存当前数据用于导出
+            currentData = data;
+            
+            renderCoreMetrics(data);
+            renderPopulationOverview(data);
+            renderCorrelationDonut(data);
+            renderSingleIndicator(data);
+            renderCorrelationHeatmap(data);
+            
+            // 检查并显示预警
+            checkAlerts(data);
+            
+            console.log('=== 数据加载和渲染完成 ===');
+
+        } catch (error) {
+            console.error('加载数据失败:', error);
+            document.getElementById('error-message').style.display = 'block';
+            document.getElementById('error-message').textContent = '加载失败: ' + error.message;
+        }
+    }
+    
+    // 渲染核心指标卡片（5-8个核心指标）
+    function renderCoreMetrics(data) {
+        const stats = data.overall_stats || {};
+        const grid = document.getElementById('core-metrics-grid');
+        
+        const totalRecords = data.total_records || 0;
+        const totalUsers = data.total_users || 0;
+        
+        const sourceInfo = document.getElementById('data-source-info');
+        if (sourceInfo) {
+            sourceInfo.textContent = `数据来源：全部用户 (共${totalUsers}人，${totalRecords}条记录)`;
+        }
+        
+        // 计算健康数据总数：只统计健康状态为'Good'的记录数
+        const healthStatusDist = data.health_status_distribution || {};
+        let healthyDataCount = 0;
+        
+        // 匹配所有可能的'Good'状态值
+        const goodStatusKeys = ['Good', 'good', '良好', 'GOOD'];
+        for (const key of goodStatusKeys) {
+            if (healthStatusDist[key] !== undefined) {
+                healthyDataCount += parseInt(healthStatusDist[key]) || 0;
+            }
+        }
+        
+        // 计算各项指标
+        const overallHealthScore = (stats.overall_health_score && stats.overall_health_score.mean !== undefined) 
+            ? stats.overall_health_score.mean.toFixed(1) : '0.0';
+        const sleepDuration = (stats.sleep_duration && stats.sleep_duration.mean !== undefined) 
+            ? stats.sleep_duration.mean.toFixed(1) : '0.0';
+        const sleepTargetRate = sleepDuration >= 7 ? '85%' : (sleepDuration >= 6 ? '65%' : '45%'); // 睡眠达标率（简化计算）
+        const exerciseDuration = (stats.physical_activity && stats.physical_activity.mean !== undefined) 
+            ? stats.physical_activity.mean.toFixed(1) : '0.0';
+        const bmiValue = (stats.bmi && stats.bmi.mean !== undefined) 
+            ? stats.bmi.mean.toFixed(1) : '0.0';
+        
+        // 异常指标数：统计平均值超出正常范围的指标类型数量
+        let abnormalCount = 0;
+        
+        // BMI异常：正常范围 18.5-25
+        if (stats.bmi && stats.bmi.mean !== undefined && (stats.bmi.mean < 18.5 || stats.bmi.mean > 25)) {
+            abnormalCount++;
+        }
+        
+        // 睡眠时长异常：正常范围 >= 6小时
+        if (stats.sleep_duration && stats.sleep_duration.mean !== undefined && stats.sleep_duration.mean < 6) {
+            abnormalCount++;
+        }
+        
+        // 总体健康评分异常：正常范围 >= 60分
+        if (stats.overall_health_score && stats.overall_health_score.mean !== undefined && stats.overall_health_score.mean < 60) {
+            abnormalCount++;
+        }
+        
+        // 体力活动异常：正常范围 >= 30分钟（每天至少30分钟）
+        if (stats.physical_activity && stats.physical_activity.mean !== undefined && stats.physical_activity.mean < 30) {
+            abnormalCount++;
+        }
+        
+        // 营养评分异常：正常范围 >= 60分
+        if (stats.nutrition_score && stats.nutrition_score.mean !== undefined && stats.nutrition_score.mean < 60) {
+            abnormalCount++;
+        }
+        
+        // 压力水平异常：正常范围 <= 70（压力水平越高越不好）
+        if (stats.stress_level && stats.stress_level.mean !== undefined && stats.stress_level.mean > 70) {
+            abnormalCount++;
+        }
+        
+        const metrics = [
+            {
+                icon: '📊',
+                label: '健康数据总数',
+                subtitle: '良好健康状态记录数',
+                value: healthyDataCount.toLocaleString() + '条'
+            },
+            {
+                icon: '💎',
+                label: '整体健康分',
+                subtitle: '综合健康评分',
+                value: overallHealthScore + '分'
+            },
+            {
+                icon: '😴',
+                label: '睡眠达标率',
+                subtitle: '睡眠达标情况',
+                value: sleepTargetRate
+            },
+            {
+                icon: '🏃',
+                label: '运动时长',
+                subtitle: '平均运动时长',
+                value: exerciseDuration + '小时'
+            },
+            {
+                icon: '⚖️',
+                label: 'BMI值',
+                subtitle: '身体质量指数',
+                value: bmiValue
+            },
+            {
+                icon: '⚠️',
+                label: '异常指标数',
+                subtitle: '异常指标统计',
+                value: abnormalCount + '项'
+            }
+        ];
+        
+        grid.innerHTML = metrics.map(metric => `
+            <div class="core-metric-card">
+                <div class="icon">${metric.icon}</div>
+                <div class="label">${metric.label}</div>
+                <div class="subtitle">${metric.subtitle}</div>
+                <div class="value">${metric.value}</div>
+            </div>
+        `).join('');
+    }
+
+    // 渲染单指标趋势图
+    function renderSingleIndicator(data) {
+        const chartDom = document.getElementById('single-indicator-chart');
+        if (!chartDom) return;
+        
+        const trends = data.trends || {};
+        let trendData = null;
+        let yAxisName = '数值';
+        
+        // 查找可用的趋势数据
+        if (trends.overall_health_score && trends.overall_health_score.dates) {
+            trendData = trends.overall_health_score;
+            yAxisName = '健康评分';
+        } else if (trends.physical_activity && trends.physical_activity.dates) {
+            trendData = trends.physical_activity;
+            yAxisName = '体力活动（分钟）';
+        } else if (trends.nutrition_score && trends.nutrition_score.dates) {
+            trendData = trends.nutrition_score;
+            yAxisName = '营养评分';
+        } else if (trends.sleep_duration && trends.sleep_duration.dates) {
+            trendData = trends.sleep_duration;
+            yAxisName = '睡眠时长（小时）';
+        }
+        
+        // 如果没有趋势数据，显示提示
+        if (!trendData || !trendData.dates || trendData.dates.length === 0) {
+            // 先清理旧图表
+            if (charts['single-indicator']) {
+                try {
+                    charts['single-indicator'].dispose();
+                } catch (e) {
+                    console.warn('清理单指标图表时出错:', e);
+                }
+                charts['single-indicator'] = null;
+            }
+            chartDom.innerHTML = '<div style="text-align:center;padding:50px;color:rgba(255,255,255,0.7);">暂无趋势数据</div>';
+            return;
+        }
+
+        // 清理旧图表
+        if (charts['single-indicator']) {
+            try {
+                charts['single-indicator'].dispose();
+                    } catch (e) {
+                console.warn('清理单指标图表时出错:', e);
+            }
+            charts['single-indicator'] = null;
+        }
+        chartDom.innerHTML = '';
+
+        // 获取容器实际高度
+        const containerHeight = chartDom.offsetHeight || 280;
+        const chart = echarts.init(chartDom, null, { renderer: 'canvas', height: containerHeight });
+        charts['single-indicator'] = chart;
+
+        const option = {
+            backgroundColor: 'transparent',
+            textStyle: { color: '#fff' },
+            tooltip: {
+                trigger: 'axis',
+                backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                borderColor: 'rgba(255, 255, 255, 0.2)',
+                textStyle: { color: '#fff' }
+            },
+            grid: { left: '11%', right: '7%', top: '12%', bottom: '12%' },
+            xAxis: {
+                type: 'category',
+                name: '日期',
+                nameLocation: 'middle',
+                nameGap: 28,
+                nameTextStyle: { fontSize: 12, color: 'rgba(255,255,255,0.8)' },
+                data: trendData.dates,
+                boundaryGap: false,
+                axisLabel: { fontSize: 10, color: 'rgba(255,255,255,0.7)' },
+                axisLine: { lineStyle: { color: 'rgba(255,255,255,0.3)' } },
+                splitLine: { show: false }
+            },
+            yAxis: {
+                type: 'value',
+                name: yAxisName,
+                nameLocation: 'middle',
+                nameGap: 45,
+                nameTextStyle: { fontSize: 12, color: 'rgba(255,255,255,0.8)' },
+                axisLabel: { fontSize: 10, color: 'rgba(255,255,255,0.7)' },
+                axisLine: { lineStyle: { color: 'rgba(255,255,255,0.3)' } },
+                splitLine: { lineStyle: { color: 'rgba(255,255,255,0.1)' } }
+            },
+            series: [{
+                name: '趋势',
+                    type: 'line',
+                data: trendData.values,
+                smooth: true,
+                lineStyle: { color: '#3498db', width: 3 },
+                itemStyle: { color: '#3498db' },
+                symbol: 'circle',
+                symbolSize: 6,
+                areaStyle: {
+                    color: {
+                        type: 'linear',
+                        x: 0, y: 0, x2: 0, y2: 1,
+                        colorStops: [
+                            { offset: 0, color: 'rgba(52, 152, 219, 0.4)' },
+                            { offset: 1, color: 'rgba(52, 152, 219, 0.05)' }
+                        ]
+                    }
+                }
+            }]
+        };
+
+        chart.setOption(option);
+        // 使用防抖优化resize性能
+        let resizeTimer = null;
+        window.addEventListener('resize', () => {
+            if (resizeTimer) clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(() => {
+                const newHeight = Math.max(chartDom.offsetHeight - 20, 280);
+                chart.resize({ height: newHeight });
+            }, 100);
+        });
+        
+        // 添加点击事件，显示详情
+        chart.on('click', function(params) {
+            if (params.seriesType === 'line' && params.dataIndex !== undefined) {
+                const date = trendData.dates[params.dataIndex];
+                const value = trendData.values[params.dataIndex];
+                showChartDetail({
+                    title: `${yAxisName}详情`,
+                    date: date,
+                    value: value,
+                    indicator: yAxisName
+                });
+            }
+        });
+    }
+
+    // 渲染多指标关联分析热力图
+    function renderCorrelationHeatmap(data) {
+        const chartDom = document.getElementById('correlation-heatmap');
+        if (!chartDom) return;
+        
+        const correlationMatrix = data.correlation_matrix || {};
+        
+        if (!correlationMatrix || !correlationMatrix.data || !correlationMatrix.labels || correlationMatrix.data.length === 0) {
+            chartDom.innerHTML = '<div style="text-align:center;padding:50px;color:rgba(255,255,255,0.7);">暂无关联数据</div>';
+            return;
+        }
+        
+        if (charts['correlation-heatmap']) {
+            try {
+                charts['correlation-heatmap'].dispose();
+            } catch (e) {
+                console.warn('清理热力图时出错:', e);
+            }
+            charts['correlation-heatmap'] = null;
+        }
+        chartDom.innerHTML = '';
+
+        // 获取容器实际高度（减去padding）
+        const containerHeight = Math.max(chartDom.offsetHeight - 20, 280);
+        const chart = echarts.init(chartDom, null, { renderer: 'canvas', height: containerHeight });
+        charts['correlation-heatmap'] = chart;
+
+        // 从后端返回的数据中提取
+        const indicators = correlationMatrix.labels || [];
+        const matrixData = [];
+        
+        // 构建矩阵数据（后端返回的是二维数组，需要转换为热力图格式）
+        const matrix = correlationMatrix.data || [];
+        for (let i = 0; i < matrix.length; i++) {
+            for (let j = 0; j < matrix[i].length; j++) {
+                // 直接使用后端返回的值（后端已经正确处理了对角线为1.0）
+                const value = matrix[i][j] || 0.0;
+                matrixData.push([j, i, value]); // 注意：ECharts热力图的坐标是[x, y, value]，这里j是x轴，i是y轴
+            }
+        }
+
+        const option = {
+            backgroundColor: 'transparent',
+            textStyle: { color: '#fff' },
+            tooltip: {
+                position: 'top',
+                formatter: function(params) {
+                    return `${indicators[params.data[1]]} vs ${indicators[params.data[0]]}<br/>相关系数: ${params.data[2].toFixed(3)}`;
+                },
+                backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                borderColor: 'rgba(255, 255, 255, 0.2)',
+                textStyle: { color: '#fff' }
+            },
+            grid: {
+                height: '72%',
+                top: '12%',
+                left: '13%',
+                right: '7%'
+            },
+            xAxis: {
+                type: 'category',
+                data: indicators,
+                splitArea: { show: true },
+                axisLabel: {
+                    fontSize: 10, 
+                    color: 'rgba(255,255,255,0.7)',
+                    rotate: 45,
+                    interval: 0
+                },
+                axisLine: { lineStyle: { color: 'rgba(255,255,255,0.3)' } }
+            },
+            yAxis: {
+                type: 'category',
+                data: indicators,
+                splitArea: { show: true },
+                axisLabel: {
+                    fontSize: 10, 
+                    color: 'rgba(255,255,255,0.7)'
+                },
+                axisLine: { lineStyle: { color: 'rgba(255,255,255,0.3)' } }
+            },
+            visualMap: {
+                min: -1,
+                max: 1,
+                calculable: true,
+                orient: 'vertical',
+                left: 'right',
+                top: 'center',
+                inRange: {
+                    color: ['#313695', '#4575b4', '#74add1', '#abd9e9', '#e0f3f8', '#ffffcc', '#fee090', '#fdae61', '#f46d43', '#d73027', '#a50026']
+                },
+                textStyle: { color: 'rgba(255,255,255,0.8)' }
+            },
+            series: [{
+                name: '相关系数',
+                type: 'heatmap',
+                data: matrixData,
+                label: {
+                    show: true,
+                    fontSize: 9,
+                    color: '#fff',
+                    formatter: function(params) {
+                        return params.data[2].toFixed(2);
+                    }
+                },
+                emphasis: {
+                    itemStyle: {
+                        shadowBlur: 10,
+                        shadowColor: 'rgba(0, 0, 0, 0.5)'
+                    }
+                }
+            }]
+        };
+
+        chart.setOption(option);
+        // 使用防抖优化resize性能
+        let resizeTimer = null;
+        window.addEventListener('resize', () => {
+            if (resizeTimer) clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(() => {
+                const newHeight = Math.max(chartDom.offsetHeight - 20, 280);
+                chart.resize({ height: newHeight });
+            }, 100);
+        });
+        
+        // 添加点击事件，显示关联详情
+        chart.on('click', function(params) {
+            if (params.value !== undefined && params.data !== undefined) {
+                const [x, y, value] = params.data;
+                const indicator1 = indicators[y];
+                const indicator2 = indicators[x];
+                
+                if (indicator1 !== indicator2) {
+                    showChartDetail({
+                        title: '指标关联详情',
+                        indicator1: indicator1,
+                        indicator2: indicator2,
+                        correlation: value.toFixed(3),
+                        interpretation: getCorrelationInterpretation(value)
+                    });
+                }
+            }
+        });
+    }
+    
+    // 渲染人群健康核心概览
+    function renderPopulationOverview(data) {
+        const grid = document.getElementById('population-overview-grid');
+        if (!grid) return;
+        
+        const stats = data.overall_stats || {};
+        const totalRecords = data.total_records || 0;
+        const totalUsers = data.total_users || 0;
+        const healthStatusDist = data.health_status_distribution || {};
+        
+        // 计算有效样本量（有完整数据的记录数）
+        const validSampleCount = totalRecords;
+        
+        // 计算总体健康平均分
+        const overallHealthAvg = (stats.overall_health_score && stats.overall_health_score.mean !== undefined) 
+            ? stats.overall_health_score.mean.toFixed(1) : '0.0';
+        
+        // 计算健康状态分布占比
+        const totalStatusCount = Object.values(healthStatusDist).reduce((sum, val) => sum + (parseInt(val) || 0), 0);
+        let statusDistribution = '0%';
+        if (totalStatusCount > 0) {
+            const goodCount = (healthStatusDist['Good'] || 0) + (healthStatusDist['good'] || 0) + (healthStatusDist['良好'] || 0);
+            statusDistribution = ((goodCount / totalStatusCount) * 100).toFixed(1) + '%';
+        }
+        
+        // 计算体力活动达标率（从后端返回的准确数据）
+        let activityComplianceRate = '0.0%';
+        if (data.physical_activity_compliance_rate !== undefined && data.physical_activity_compliance_rate !== null) {
+            const rate = parseFloat(data.physical_activity_compliance_rate);
+            if (!isNaN(rate)) {
+                // 确保百分比在0-100之间
+                activityComplianceRate = Math.min(100, Math.max(0, rate)).toFixed(1) + '%';
+            }
+        }
+        
+        const overviewCards = [
+            {
+                icon: '👥',
+                title: '有效样本量',
+                value: validSampleCount + '条',
+                standard: '统计范围：全部健康数据记录',
+                colorClass: 'orange'
+            },
+            {
+                icon: '📊',
+                title: '总体健康平均分',
+                value: overallHealthAvg + '分',
+                standard: '达标标准：≥60分为良好',
+                colorClass: 'green'
+            },
+            {
+                icon: '📈',
+                title: '健康状态分布占比',
+                value: statusDistribution,
+                standard: '统计范围：良好健康状态占比',
+                colorClass: 'red'
+            },
+            {
+                icon: '🏃',
+                title: '体力活动达标率',
+                value: activityComplianceRate,
+                standard: '达标标准：≥0.5小时/天（30分钟）',
+                colorClass: 'blue'
+            }
+        ];
+        
+        grid.innerHTML = overviewCards.map(card => `
+            <div class="overview-card ${card.colorClass}">
+                <div class="icon">${card.icon}</div>
+                <div class="title">${card.title}</div>
+                <div class="value">${card.value}</div>
+                <div class="standard">${card.standard}</div>
+            </div>
+        `).join('');
+    }
+    
+    // 渲染指标相性关联分析甜甜圈图
+    function renderCorrelationDonut(data) {
+        const chartDom = document.getElementById('correlation-donut-chart');
+        if (!chartDom) return;
+        
+        const correlationMatrix = data.correlation_matrix || {};
+        if (!correlationMatrix || !correlationMatrix.data || !correlationMatrix.labels || correlationMatrix.data.length === 0) {
+            chartDom.innerHTML = '<div style="text-align:center;padding:50px;color:rgba(255,255,255,0.7);">暂无关联数据</div>';
+                return;
+            }
+            
+        if (charts['correlation-donut']) {
+            try {
+                charts['correlation-donut'].dispose();
+            } catch (e) {
+                console.warn('清理关联分析图表时出错:', e);
+            }
+            charts['correlation-donut'] = null;
+        }
+        chartDom.innerHTML = '';
+        
+        const chart = echarts.init(chartDom, null, { renderer: 'canvas', height: 'auto' });
+        charts['correlation-donut'] = chart;
+        
+        const indicators = correlationMatrix.labels || [];
+        const matrix = correlationMatrix.data || [];
+        
+        // 计算每个指标的平均关联强度（排除自身）
+        const indicatorCorrelations = [];
+        for (let i = 0; i < indicators.length; i++) {
+            let sum = 0;
+            let count = 0;
+            for (let j = 0; j < indicators.length; j++) {
+                if (i !== j && matrix[i] && matrix[i][j] !== undefined) {
+                    sum += Math.abs(matrix[i][j] || 0);
+                    count++;
+                }
+            }
+            const avgCorrelation = count > 0 ? sum / count : 0;
+            indicatorCorrelations.push({
+                name: indicators[i],
+                value: avgCorrelation,
+                count: count
+            });
+        }
+        
+        // 按关联强度排序
+        indicatorCorrelations.sort((a, b) => b.value - a.value);
+        
+        // 准备甜甜圈图数据
+        const donutData = indicatorCorrelations.map((item, index) => ({
+            name: item.name,
+            value: item.value,
+            itemStyle: {
+                color: getCorrelationColor(item.value)
+            }
+        }));
+        
+        const option = {
+            backgroundColor: 'transparent',
+            textStyle: { color: '#fff' },
+            tooltip: {
+                trigger: 'item',
+                formatter: function(params) {
+                    return `${params.name}<br/>平均关联强度: ${params.value.toFixed(3)}<br/>占比: ${params.percent}%`;
+                },
+                backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                borderColor: 'rgba(255, 255, 255, 0.2)',
+                textStyle: { color: '#fff' }
+            },
+            legend: {
+                orient: 'vertical',
+                right: '10%',
+                top: 'center',
+                textStyle: { color: 'rgba(255,255,255,0.8)', fontSize: 11 },
+                formatter: function(name) {
+                    const item = indicatorCorrelations.find(d => d.name === name);
+                    return item ? `${name}: ${item.value.toFixed(2)}` : name;
+                }
+            },
+            series: [{
+                name: '指标关联强度',
+                type: 'pie',
+                radius: ['40%', '70%'],
+                center: ['35%', '50%'],
+                avoidLabelOverlap: false,
+                itemStyle: {
+                    borderRadius: 10,
+                    borderColor: 'rgba(0, 0, 0, 0.3)',
+                    borderWidth: 2
+                },
+                label: {
+                    show: true,
+                    formatter: '{b}\n{d}%',
+                    fontSize: 10,
+                    color: '#fff'
+                },
+                emphasis: {
+                    label: {
+                        show: true,
+                        fontSize: 12,
+                        fontWeight: 'bold'
+                    },
+                    itemStyle: {
+                        shadowBlur: 10,
+                        shadowOffsetX: 0,
+                        shadowColor: 'rgba(0, 0, 0, 0.5)'
+                    }
+                },
+                data: donutData
+            }]
+        };
+        
+        chart.setOption(option);
+        // 使用防抖优化resize性能
+        let resizeTimer = null;
+        window.addEventListener('resize', () => {
+            if (resizeTimer) clearTimeout(resizeTimer);
+            resizeTimer = setTimeout(() => {
+                const newHeight = Math.max(chartDom.offsetHeight - 20, 280);
+                chart.resize({ height: newHeight });
+            }, 100);
+        });
+    }
+    
+    // 根据关联强度获取颜色
+    function getCorrelationColor(value) {
+        if (value >= 0.7) return '#d73027'; // 深红 - 强关联
+        if (value >= 0.5) return '#f46d43'; // 橙红 - 中等强关联
+        if (value >= 0.3) return '#fdae61'; // 橙色 - 中等关联
+        if (value >= 0.2) return '#fee090'; // 黄色 - 弱关联
+        if (value >= 0.1) return '#e0f3f8'; // 浅蓝 - 很弱关联
+        return '#abd9e9'; // 蓝色 - 极弱关联
+    }
+    
+    // 显示图表详情弹窗
+    function showChartDetail(detail) {
+        // 创建详情弹窗
+        const modal = document.createElement('div');
+        modal.style.cssText = `
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.8);
+            z-index: 10000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(5px);
+        `;
+        
+        const content = document.createElement('div');
+        content.style.cssText = `
+            background: linear-gradient(135deg, #1a2f4a 0%, #0a1929 100%);
+            border: 2px solid rgba(52, 152, 219, 0.5);
+            border-radius: 16px;
+            padding: 30px;
+            max-width: 500px;
+            color: #fff;
+            box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
+        `;
+        
+        let html = `<h3 style="margin: 0 0 20px 0; color: #3498db;">${detail.title}</h3>`;
+        
+        if (detail.date) {
+            html += `<p><strong>日期:</strong> ${detail.date}</p>`;
+        }
+        if (detail.value !== undefined) {
+            html += `<p><strong>数值:</strong> ${detail.value}</p>`;
+        }
+        if (detail.indicator1 && detail.indicator2) {
+            html += `<p><strong>指标1:</strong> ${detail.indicator1}</p>`;
+            html += `<p><strong>指标2:</strong> ${detail.indicator2}</p>`;
+            html += `<p><strong>相关系数:</strong> ${detail.correlation}</p>`;
+            if (detail.interpretation) {
+                html += `<p style="margin-top: 15px; padding: 10px; background: rgba(52, 152, 219, 0.2); border-radius: 8px;"><strong>说明:</strong> ${detail.interpretation}</p>`;
+            }
+        }
+        
+        html += `<button onclick="this.closest('div[style*=\"position: fixed\"]').remove()" style="
+            margin-top: 20px;
+            padding: 10px 20px;
+            background: #3498db;
+            border: none;
+            border-radius: 8px;
+            color: #fff;
+            cursor: pointer;
+            font-size: 14px;
+            width: 100%;
+        ">关闭</button>`;
+        
+        content.innerHTML = html;
+        modal.appendChild(content);
+        document.body.appendChild(modal);
+        
+        // 点击背景关闭
+        modal.addEventListener('click', function(e) {
+            if (e.target === modal) {
+                modal.remove();
+            }
+        });
+    }
+    
+    // 获取相关系数解释
+    function getCorrelationInterpretation(corr) {
+        const absCorr = Math.abs(corr);
+        if (absCorr >= 0.7) {
+            return '强相关，两个指标之间存在明显的关联关系';
+        } else if (absCorr >= 0.4) {
+            return '中等相关，两个指标之间存在一定的关联关系';
+        } else if (absCorr >= 0.2) {
+            return '弱相关，两个指标之间存在轻微的关联关系';
+            } else {
+            return '几乎无相关，两个指标之间关联性很弱';
+        }
+    }
+
+    // 页面加载完成后加载数据
+    window.addEventListener('DOMContentLoaded', function() {
+        setTimeout(() => {
+            loadBigScreenData();
+        }, 200);
+    });
+    
+    if (document.readyState === 'loading') {
+    } else {
+        setTimeout(() => {
+            loadBigScreenData();
+        }, 200);
+    }
+</script>
+{% endblock %}

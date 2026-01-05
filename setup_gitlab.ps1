@@ -29,8 +29,27 @@ $SERVER_CHOICE = Read-Host "请选择 (1/2)"
 
 if ($SERVER_CHOICE -eq "1") {
     $GITLAB_SERVER = "gitlab.com"
+    $GITLAB_PROTOCOL = "https"
 } else {
-    $GITLAB_SERVER = Read-Host "请输入GitLab服务器地址 (例如: gitlab.example.com)"
+    $SERVER_INPUT = Read-Host "请输入GitLab服务器地址 (例如: gitlab.example.com 或 59.110.23.183)"
+    
+    # 移除用户可能输入的协议前缀
+    $SERVER_INPUT = $SERVER_INPUT -replace '^https?://', ''
+    $SERVER_INPUT = $SERVER_INPUT -replace '/$', ''
+    $GITLAB_SERVER = $SERVER_INPUT
+    
+    # 询问使用HTTP还是HTTPS
+    Write-Host ""
+    Write-Host "协议选项:" -ForegroundColor Yellow
+    Write-Host "1. HTTPS (推荐，更安全)" -ForegroundColor Cyan
+    Write-Host "2. HTTP" -ForegroundColor Cyan
+    $PROTOCOL_CHOICE = Read-Host "请选择协议 (1/2)"
+    
+    if ($PROTOCOL_CHOICE -eq "2") {
+        $GITLAB_PROTOCOL = "http"
+    } else {
+        $GITLAB_PROTOCOL = "https"
+    }
 }
 
 # 提示用户输入仓库名
@@ -71,7 +90,11 @@ if ($CONNECTION_CHOICE -eq "2") {
                 Write-Host "SSH密钥已生成: $SSH_KEY_PATH" -ForegroundColor Green
                 Write-Host ""
                 Write-Host "请将以下公钥添加到GitLab:" -ForegroundColor Yellow
-                Write-Host "1. 访问: https://$GITLAB_SERVER/-/profile/keys" -ForegroundColor Cyan
+                if ($GITLAB_SERVER -eq "gitlab.com") {
+                    Write-Host "1. 访问: https://gitlab.com/-/profile/keys" -ForegroundColor Cyan
+                } else {
+                    Write-Host "1. 访问: ${GITLAB_PROTOCOL}://$GITLAB_SERVER/-/profile/keys" -ForegroundColor Cyan
+                }
                 Write-Host "2. 点击 'Add new key'" -ForegroundColor Cyan
                 Write-Host "3. 复制以下公钥内容并粘贴:" -ForegroundColor Cyan
                 Write-Host ""
@@ -101,7 +124,11 @@ if ($CONNECTION_CHOICE -eq "2") {
     Write-Host "已选择HTTPS连接方式" -ForegroundColor Green
     Write-Host ""
     Write-Host "提示: 推送时需要Personal Access Token" -ForegroundColor Yellow
-    Write-Host "获取Token: https://$GITLAB_SERVER/-/profile/personal_access_tokens" -ForegroundColor Cyan
+    if ($GITLAB_SERVER -eq "gitlab.com") {
+        Write-Host "获取Token: https://gitlab.com/-/profile/personal_access_tokens" -ForegroundColor Cyan
+    } else {
+        Write-Host "获取Token: ${GITLAB_PROTOCOL}://$GITLAB_SERVER/-/profile/personal_access_tokens" -ForegroundColor Cyan
+    }
 }
 
 # 检查当前分支
@@ -182,16 +209,16 @@ if ($USE_SSH) {
     Write-Host ""
     Write-Host "准备添加远程仓库 (SSH): $REPO_URL" -ForegroundColor Yellow
 } else {
-    $REPO_URL = "https://$GITLAB_SERVER/$GITLAB_USERNAME/$REPO_NAME.git"
+    $REPO_URL = "${GITLAB_PROTOCOL}://$GITLAB_SERVER/$GITLAB_USERNAME/$REPO_NAME.git"
     Write-Host ""
-    Write-Host "准备添加远程仓库 (HTTPS): $REPO_URL" -ForegroundColor Yellow
+    Write-Host "准备添加远程仓库 ($GITLAB_PROTOCOL): $REPO_URL" -ForegroundColor Yellow
 }
 Write-Host ""
 Write-Host "请先在GitLab上创建仓库:" -ForegroundColor Cyan
 if ($GITLAB_SERVER -eq "gitlab.com") {
     Write-Host "  https://gitlab.com/projects/new" -ForegroundColor Cyan
 } else {
-    Write-Host "  https://$GITLAB_SERVER/projects/new" -ForegroundColor Cyan
+    Write-Host "  ${GITLAB_PROTOCOL}://$GITLAB_SERVER/projects/new" -ForegroundColor Cyan
 }
 Write-Host "  仓库名: $REPO_NAME" -ForegroundColor Cyan
 Write-Host "  不要勾选 Initialize repository with a README" -ForegroundColor Cyan
@@ -220,7 +247,11 @@ if ($ADD_REMOTE -eq "y") {
             if ($GITLAB_SERVER -eq "gitlab.com") {
                 Write-Host "你可以在 https://gitlab.com/$GITLAB_USERNAME/$REPO_NAME 查看你的代码" -ForegroundColor Cyan
             } else {
-                Write-Host "你可以在 https://$GITLAB_SERVER/$GITLAB_USERNAME/$REPO_NAME 查看你的代码" -ForegroundColor Cyan
+                if ($USE_SSH) {
+                    Write-Host "你可以在 ${GITLAB_PROTOCOL}://$GITLAB_SERVER/$GITLAB_USERNAME/$REPO_NAME 查看你的代码" -ForegroundColor Cyan
+                } else {
+                    Write-Host "你可以在 ${GITLAB_PROTOCOL}://$GITLAB_SERVER/$GITLAB_USERNAME/$REPO_NAME 查看你的代码" -ForegroundColor Cyan
+                }
             }
         } else {
             Write-Host ""
